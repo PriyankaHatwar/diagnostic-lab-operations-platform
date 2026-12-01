@@ -1,0 +1,21 @@
+$kind: http-request
+url: http://localhost:8080/api/v1/auth/logout
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \    \"refreshToken\": \"xMchb1BmYw8sCBlQPRGK2U3YUkVv6zfSRZ3TNWlw89Q\"\r
+
+    \r
+
+    \r
+
+    }\r
+
+    \r
+
+    \r\n"
+auth:
+  type: noauth
+order: 3000

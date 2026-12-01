@@ -1,0 +1,31 @@
+$kind: http-request
+url: http://localhost:8080/api/v1/auth/signup
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \  \"adminName\": \"Test User Four\",\r
+
+    \  \"email\": \"priyankahatwar317@gmail.com\",\r
+
+    \  \"password\": \"TestUser@2026\",\r
+
+    \  \"organizationName\": \"Test Organization Four\"\r
+
+    }"
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status code is 403", function () {
+          pm.response.to.have.status(403);
+      });
+
+      pm.test("Response time is less than 2000ms", function () {
+          pm.expect(pm.response.responseTime).to.be.below(2000);
+      });
+    language: text/javascript
+examples: .resources/Signup.resources/examples
+order: 1000

@@ -1,0 +1,35 @@
+$kind: http-example
+request:
+  url: http://localhost:8080/api/v1/auth/signup
+  method: POST
+  body:
+    type: json
+    content: "{\r
+
+      \  \"organizationName\": \"Sunrise Diagnostic Lab\",\r
+
+      \  \"adminName\": \"Admin User\",\r
+
+      \  \"email\": \"admin@sunriselab.com\",\r
+
+      \  \"password\": \"Sunrise@Lab2026!\"\r
+
+      }"
+response:
+  statusCode: 403
+  statusText: ""
+  headers:
+    X-Content-Type-Options: nosniff
+    X-XSS-Protection: "0"
+    Cache-Control: no-cache, no-store, max-age=0, must-revalidate
+    Pragma: no-cache
+    Expires: "0"
+    X-Frame-Options: DENY
+    Content-Length: "0"
+    Date: Sat, 14 Nov 2026 13:01:12 GMT
+    Keep-Alive: timeout=60
+    Connection: keep-alive
+  body:
+    type: text
+    content: ""
+order: 1000

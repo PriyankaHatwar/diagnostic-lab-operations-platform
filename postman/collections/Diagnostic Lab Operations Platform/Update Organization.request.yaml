@@ -1,0 +1,17 @@
+$kind: http-request
+url: http://localhost:8080/api/v1/organizations/8
+method: PUT
+body:
+  type: json
+  content: |-
+    {
+      "name": "Updated Organization Name",
+      "email": "invalid-email",
+      "phone": "9876543210"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: |2
+          "accessToken": "{{json_web_token_007b}}",
+order: 12000

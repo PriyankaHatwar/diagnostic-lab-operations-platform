@@ -1,0 +1,8 @@
+$kind: http-request
+url: http://localhost:8080/api/v1/organizations/9/branches/6
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: '"accessToken": "{{json_web_token_18vd}}",'
+order: 14000
