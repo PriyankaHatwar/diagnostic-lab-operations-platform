@@ -1,0 +1,8 @@
+$kind: http-request
+url: http://localhost:8080/api/v1/organizations/9/branches/7
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: eyJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJkaWFnbm9zdGljLWxhYi1vcGVyY탔G9yYXRpb25zLXBsYXRmb3JtIiwic3ViIjoiNyIsImV4cCI6MTc5NTk1Nzc1MSwiaWF0IjoxNzk1OTU2ODUxLCJlbWFpbCI6InByaXlhbmthaGF0d2FyMzE3QGdtYWlsLmNvbSJ9.imdTKI1nJBrrP4qYrDHS-Qsbi9DyR3J5jt63Px4XuXw
+order: 11000

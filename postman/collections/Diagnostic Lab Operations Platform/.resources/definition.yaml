@@ -1,0 +1,62 @@
+$kind: collection
+variables:
+  - key: json_web_token_15dv
+    secret: true
+    disabled: false
+  - key: json_web_token_0xv6
+    secret: true
+    disabled: false
+  - key: json_web_token_153r
+    secret: true
+    disabled: false
+  - key: json_web_token_0k61
+    secret: true
+    disabled: false
+  - key: json_web_token_08fu
+    secret: true
+    disabled: false
+  - key: json_web_token_14qv
+    secret: true
+    disabled: false
+  - key: json_web_token_0qao
+    secret: true
+    disabled: false
+  - key: json_web_token_1azb
+    secret: true
+    disabled: false
+  - key: json_web_token_0fte
+    secret: true
+    disabled: false
+  - key: json_web_token_0nwf
+    secret: true
+    disabled: false
+  - key: json_web_token_00ak
+    secret: true
+    disabled: false
+  - key: json_web_token_0d7z
+    secret: true
+    disabled: false
+  - key: json_web_token_0cbz
+    secret: true
+    disabled: false
+  - key: json_web_token_01wy
+    secret: true
+    disabled: false
+  - key: json_web_token_0ynq
+    secret: true
+    disabled: false
+  - key: json_web_token_0xlb
+    secret: true
+    disabled: false
+  - key: json_web_token_19k2
+    secret: true
+    disabled: false
+  - key: json_web_token_18vd
+    secret: true
+    disabled: false
+  - key: json_web_token_007b
+    secret: true
+    disabled: false
+  - key: json_web_token_0o8o
+    secret: true
+    disabled: false

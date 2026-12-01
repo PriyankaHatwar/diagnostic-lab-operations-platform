@@ -1,0 +1,27 @@
+$kind: http-request
+url: " http://localhost:8080/api/v1/organizations/9/branches"
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \  \"name\": \"Nashik Main Branch 2\",\r
+
+    \  \"code\": \"NASHIK07\",\r
+
+    \  \"addressLine1\": \"College Road\",\r
+
+    \  \"addressLine2\": null,\r
+
+    \  \"city\": \"Nashik\",\r
+
+    \  \"state\": \"Maharashtra\",\r
+
+    \  \"pincode\": \"422005\"\r
+
+    }"
+auth:
+  type: bearer
+  credentials:
+    token: "{{json_web_token_01wy}}"
+order: 9000
