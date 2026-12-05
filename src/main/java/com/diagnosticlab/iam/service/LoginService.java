@@ -85,8 +85,11 @@ public class LoginService {
                     "Please verify your email before logging in.");
         }
 
+        // Generate access token with the current token version.
         String accessToken = jwtService.generateAccessToken(
-                user.getId(), user.getEmail());
+                user.getId(),
+                user.getEmail(),
+                user.getTokenVersion());
 
         String refreshToken = refreshTokenService.createRefreshToken(
                 user.getId());

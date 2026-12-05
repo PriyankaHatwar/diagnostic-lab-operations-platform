@@ -1,4 +1,5 @@
 
+
 package com.diagnosticlab.iam.service;
 
 import java.nio.charset.StandardCharsets;
@@ -7,6 +8,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
 
+import org.springframework.mail.MailException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,7 +29,7 @@ public class EmailVerificationService {
 
     private static final String RESEND_MESSAGE =
             "If the email address is registered and requires verification, "
-            + "a new OTP will be sent when eligible.";
+                    + "a new OTP will be sent when eligible.";
 
     private final UserRepository userRepository;
     private final EmailVerificationTokenRepository tokenRepository;
@@ -55,7 +57,8 @@ public class EmailVerificationService {
         String normalizedEmail =
                 email.trim().toLowerCase(Locale.ROOT);
 
-        User user = userRepository.findByEmail(normalizedEmail)
+        // Lock user first to serialize verification and resend operations.
+        User user = userRepository.findByEmailForUpdate(normalizedEmail)
                 .orElse(null);
 
         if (user == null) {
@@ -141,7 +144,8 @@ public class EmailVerificationService {
         String normalizedEmail =
                 email.trim().toLowerCase(Locale.ROOT);
 
-        User user = userRepository.findByEmail(normalizedEmail)
+        // Lock user before checking cooldown and hourly request count.
+        User user = userRepository.findByEmailForUpdate(normalizedEmail)
                 .orElse(null);
 
         // Return the same response to avoid revealing account existence.
@@ -168,7 +172,7 @@ public class EmailVerificationService {
             }
         }
 
-        // Count all OTP requests, including the signup OTP,
+        // Count all OTP requests, including signup OTP,
         // within the rolling one-hour window.
         long requestCount = tokenRepository
                 .countByUserIdAndCreatedAtAfter(
@@ -200,9 +204,18 @@ public class EmailVerificationService {
         newToken.setFailedAttempts(0);
 
         tokenRepository.saveAndFlush(newToken);
- 
+
         // Send the new OTP to the registered email.
-        emailService.sendVerificationOtp(user.getEmail(), otp);
+        try {
+            emailService.sendVerificationOtp(user.getEmail(), otp);
+        } catch (MailException exception) {
+
+            // Do not leave an undelivered OTP active.
+            newToken.setConsumedAt(LocalDateTime.now());
+            tokenRepository.save(newToken);
+
+            return new ResendOtpResponse(RESEND_MESSAGE);
+        }
 
         return new ResendOtpResponse(RESEND_MESSAGE);
     }

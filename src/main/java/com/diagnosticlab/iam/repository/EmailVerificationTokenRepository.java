@@ -38,6 +38,17 @@ public interface EmailVerificationTokenRepository
     List<EmailVerificationToken> findActiveTokensForUpdate(
             @Param("userId") Long userId);
 
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(value = """
+        UPDATE email_verification_tokens
+        SET consumed_at = :currentTime
+        WHERE user_id = :userId
+          AND consumed_at IS NULL
+        """, nativeQuery = true)
+    int invalidateAllActiveTokens(
+            @Param("userId") Long userId,
+            @Param("currentTime") LocalDateTime currentTime);
+
     @Modifying
     @Query(value = """
         DELETE FROM email_verification_tokens

@@ -14,6 +14,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
@@ -23,8 +24,8 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 
+import com.diagnosticlab.iam.domain.User;
 import com.diagnosticlab.iam.repository.UserRepository;
 
 @Configuration
@@ -44,7 +45,8 @@ public class SecurityConfig {
         byte[] keyBytes = Base64.getDecoder().decode(secret);
 
         SecretKey secretKey = new SecretKeySpec(
-                keyBytes, "HmacSHA256");
+                keyBytes,
+                "HmacSHA256");
 
         NimbusJwtDecoder decoder = NimbusJwtDecoder
                 .withSecretKey(secretKey)
@@ -55,26 +57,37 @@ public class SecurityConfig {
                 JwtValidators.createDefaultWithIssuer(issuer);
 
         OAuth2TokenValidator<Jwt> accountStatusValidator = jwt -> {
+
             try {
                 Long userId = Long.valueOf(jwt.getSubject());
 
-                boolean active = userRepository
-                        .existsByIdAndStatus(userId, "ACTIVE");
+                Object tokenVersionClaim = jwt.getClaim("token_version");
 
-                if (active) {
-                    return OAuth2TokenValidatorResult.success();
+                if (!(tokenVersionClaim instanceof Number)) {
+                    return invalidToken();
                 }
 
+                long tokenVersion = ((Number) tokenVersionClaim).longValue();
+
+                User user = userRepository.findById(userId).orElse(null);
+
+                if (user == null) {
+                    return invalidToken();
+                }
+
+                if (!"ACTIVE".equals(user.getStatus())) {
+                    return invalidToken();
+                }
+
+                if (user.getTokenVersion() != tokenVersion) {
+                    return invalidToken();
+                }
+
+                return OAuth2TokenValidatorResult.success();
+
             } catch (NumberFormatException exception) {
-                // Invalid user ID in JWT.
+                return invalidToken();
             }
-
-            OAuth2Error error = new OAuth2Error(
-                    "invalid_token",
-                    "User account is inactive or invalid.",
-                    null);
-
-            return OAuth2TokenValidatorResult.failure(error);
         };
 
         decoder.setJwtValidator(
@@ -83,6 +96,16 @@ public class SecurityConfig {
                         accountStatusValidator));
 
         return decoder;
+    }
+
+    private OAuth2TokenValidatorResult invalidToken() {
+
+        OAuth2Error error = new OAuth2Error(
+                "invalid_token",
+                "User account or access token is invalid.",
+                null);
+
+        return OAuth2TokenValidatorResult.failure(error);
     }
 
     @Bean
@@ -102,6 +125,8 @@ public class SecurityConfig {
                     "/api/v1/auth/logout",
                     "/api/v1/auth/verify-email",
                     "/api/v1/auth/resend-otp",
+                    "/api/v1/auth/forgot-password",
+                    "/api/v1/auth/reset-password",
                     "/actuator/health"
                 ).permitAll()
                 .anyRequest().authenticated()

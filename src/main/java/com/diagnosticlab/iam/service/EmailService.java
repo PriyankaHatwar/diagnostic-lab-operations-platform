@@ -37,4 +37,27 @@ public class EmailService {
 
         mailSender.send(message);
     }
+
+    public void sendPasswordResetToken(String recipientEmail, String resetToken) {
+
+        SimpleMailMessage message = new SimpleMailMessage();
+
+        message.setFrom(senderEmail);
+        message.setTo(recipientEmail);
+        message.setSubject("Diagnostic Lab - Password Reset Request");
+
+        message.setText(
+            "Hello,\n\n" +
+            "We received a request to reset your Diagnostic Lab account password.\n\n" +
+            "Your password reset token is:\n" +
+            resetToken + "\n\n" +
+            "This token is valid for 15 minutes and can be used only once.\n" +
+            "Do not share this token with anyone.\n\n" +
+            "If you did not request a password reset, please ignore this email. " +
+            "Your existing password will remain unchanged.\n\n" +
+            "Regards,\nDiagnostic Lab Operations Platform"
+        );
+
+        mailSender.send(message);
+    }
 }
