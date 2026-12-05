@@ -21,6 +21,9 @@ public class User {
     @Column(name = "email", nullable = false, length = 254, unique = true)
     private String email;
 
+    @Column(name = "expired_email", length = 254)
+    private String expiredEmail;
+
     @Column(name = "password_hash", nullable = false, length = 255)
     private String passwordHash;
 
@@ -35,6 +38,9 @@ public class User {
 
     @Column(name = "email_verified_at")
     private LocalDateTime emailVerifiedAt;
+
+    @Column(name = "token_version", nullable = false)
+    private long tokenVersion = 0L;
 
     @Column(name = "created_at", insertable = false, updatable = false)
     private LocalDateTime createdAt;
@@ -55,6 +61,14 @@ public class User {
 
     public void setEmail(String email) {
         this.email = email;
+    }
+
+    public String getExpiredEmail() {
+        return expiredEmail;
+    }
+
+    public void setExpiredEmail(String expiredEmail) {
+        this.expiredEmail = expiredEmail;
     }
 
     public String getPasswordHash() {
@@ -95,6 +109,14 @@ public class User {
 
     public void setEmailVerifiedAt(LocalDateTime emailVerifiedAt) {
         this.emailVerifiedAt = emailVerifiedAt;
+    }
+
+    public long getTokenVersion() {
+        return tokenVersion;
+    }
+
+    public void setTokenVersion(long tokenVersion) {
+        this.tokenVersion = tokenVersion;
     }
 
     public LocalDateTime getCreatedAt() {

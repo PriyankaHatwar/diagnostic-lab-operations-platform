@@ -38,7 +38,10 @@ public class JwtService {
         this.issuer = issuer;
     }
 
-    public String generateAccessToken(Long userId, String email) {
+    public String generateAccessToken(
+            Long userId,
+            String email,
+            long tokenVersion) {
 
         Instant now = Instant.now();
 
@@ -48,6 +51,7 @@ public class JwtService {
                 .issueTime(Date.from(now))
                 .expirationTime(Date.from(now.plusMillis(expiration)))
                 .claim("email", email)
+                .claim("token_version", tokenVersion)
                 .build();
 
         try {

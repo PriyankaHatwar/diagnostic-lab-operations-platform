@@ -1,0 +1,2 @@
+ALTER TABLE users
+ADD COLUMN expired_email VARCHAR(254) NULL;

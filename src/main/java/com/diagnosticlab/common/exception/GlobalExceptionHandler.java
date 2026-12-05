@@ -137,4 +137,12 @@ public ResponseEntity<Map<String, String>> handleOrganizationAccessDenied(
     return ResponseEntity.status(HttpStatus.FORBIDDEN)
             .body(Map.of("message", exception.getMessage()));
 }
+
+@ExceptionHandler(InvalidPasswordResetTokenException.class)
+public ResponseEntity<Map<String, String>> handleInvalidPasswordResetToken(
+        InvalidPasswordResetTokenException exception) {
+
+    return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+            .body(Map.of("message", exception.getMessage()));
+}
 }
