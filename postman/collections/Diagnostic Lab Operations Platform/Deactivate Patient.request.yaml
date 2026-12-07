@@ -1,0 +1,15 @@
+$kind: http-request
+url: http://localhost:8080/api/v1/organizations/9/patients/1/status
+method: PATCH
+body:
+  type: json
+  content: "{\r
+
+    \    \"status\": \"INACTIVE\"\r
+
+    }"
+auth:
+  type: bearer
+  credentials:
+    token: "{{json_web_token_04h3}}"
+order: 26000

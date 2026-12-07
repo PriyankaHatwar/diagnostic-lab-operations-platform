@@ -1,0 +1,27 @@
+$kind: http-request
+url: http://localhost:8080/api/v1/organizations/9/patients/1
+method: PUT
+body:
+  type: json
+  content: "{\r
+
+    \    \"firstName\": \"Rahul\",\r
+
+    \    \"lastName\": \"Sharma Updated\",\r
+
+    \    \"dateOfBirth\": \"1995-05-10\",\r
+
+    \    \"gender\": \"MALE\",\r
+
+    \    \"phone\": \"9876543211\",\r
+
+    \    \"email\": \"rahul.updated@example.com\",\r
+
+    \    \"address\": \"Pune\"\r
+
+    }"
+auth:
+  type: bearer
+  credentials:
+    token: "{{json_web_token_00ay}}"
+order: 25000
