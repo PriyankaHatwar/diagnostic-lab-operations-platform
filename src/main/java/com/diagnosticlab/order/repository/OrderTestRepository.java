@@ -2,6 +2,7 @@
 package com.diagnosticlab.order.repository;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -15,4 +16,10 @@ public interface OrderTestRepository extends JpaRepository<OrderTest, Long> {
     );
 
     boolean existsByOrderIdAndTestId(Long orderId, Long testId);
+
+    Optional<OrderTest> findByIdAndOrderIdAndOrganizationId(
+            Long orderTestId,
+            Long orderId,
+            Long organizationId
+    );
 }

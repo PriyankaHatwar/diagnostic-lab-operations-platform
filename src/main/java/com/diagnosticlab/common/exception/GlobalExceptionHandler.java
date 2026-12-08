@@ -37,128 +37,113 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(DuplicateEmailException.class)
     public ResponseEntity<Map<String, String>> handleDuplicateEmail(
             DuplicateEmailException exception) {
-
-        return ResponseEntity
-                .status(HttpStatus.CONFLICT)
+        return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(Map.of("message", exception.getMessage()));
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Map<String, String>> handleDataIntegrityViolation(
             DataIntegrityViolationException exception) {
-
-        return ResponseEntity
-                .status(HttpStatus.CONFLICT)
-                .body(Map.of(
-                        "message",
-                        "The request conflicts with existing database data."
-                ));
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Map.of("message",
+                        "The request conflicts with existing database data."));
     }
 
     @ExceptionHandler(InvalidCredentialsException.class)
     public ResponseEntity<Map<String, String>> handleInvalidCredentials(
             InvalidCredentialsException exception) {
-
-        return ResponseEntity
-                .status(HttpStatus.UNAUTHORIZED)
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                 .body(Map.of("message", exception.getMessage()));
     }
 
     @ExceptionHandler(InvalidRefreshTokenException.class)
     public ResponseEntity<Map<String, String>> handleInvalidRefreshToken(
             InvalidRefreshTokenException exception) {
-
-        return ResponseEntity
-                .status(HttpStatus.UNAUTHORIZED)
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                 .body(Map.of("message", exception.getMessage()));
     }
 
     @ExceptionHandler(DuplicateOrganizationCodeException.class)
     public ResponseEntity<Map<String, String>> handleDuplicateOrganizationCode(
             DuplicateOrganizationCodeException exception) {
-
-        return ResponseEntity
-                .status(HttpStatus.CONFLICT)
+        return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(Map.of("message", exception.getMessage()));
     }
 
     @ExceptionHandler(DuplicateBranchCodeException.class)
     public ResponseEntity<Map<String, String>> handleDuplicateBranchCode(
             DuplicateBranchCodeException exception) {
-
-        return ResponseEntity
-                .status(HttpStatus.CONFLICT)
+        return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(Map.of("message", exception.getMessage()));
     }
 
     @ExceptionHandler(DuplicatePatientCodeException.class)
     public ResponseEntity<Map<String, String>> handleDuplicatePatientCode(
             DuplicatePatientCodeException exception) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Map.of("message", exception.getMessage()));
+    }
 
-        return ResponseEntity
-                .status(HttpStatus.CONFLICT)
+    @ExceptionHandler(DuplicateSampleCodeException.class)
+    public ResponseEntity<Map<String, String>> handleDuplicateSampleCode(
+            DuplicateSampleCodeException exception) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(Map.of("message", exception.getMessage()));
     }
 
     @ExceptionHandler(IllegalStateException.class)
     public ResponseEntity<Map<String, String>> handleIllegalState(
             IllegalStateException exception) {
-
-        return ResponseEntity
-                .status(HttpStatus.CONFLICT)
+        return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(Map.of("message", exception.getMessage()));
     }
 
     @ExceptionHandler(OrganizationNotFoundException.class)
     public ResponseEntity<Map<String, String>> handleOrganizationNotFound(
             OrganizationNotFoundException exception) {
-
-        return ResponseEntity
-                .status(HttpStatus.NOT_FOUND)
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
                 .body(Map.of("message", exception.getMessage()));
     }
 
     @ExceptionHandler(PatientNotFoundException.class)
     public ResponseEntity<Map<String, String>> handlePatientNotFound(
             PatientNotFoundException exception) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(Map.of("message", exception.getMessage()));
+    }
 
-        return ResponseEntity
-                .status(HttpStatus.NOT_FOUND)
+    @ExceptionHandler(SampleNotFoundException.class)
+    public ResponseEntity<Map<String, String>> handleSampleNotFound(
+            SampleNotFoundException exception) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
                 .body(Map.of("message", exception.getMessage()));
     }
 
     @ExceptionHandler(OrganizationAccessDeniedException.class)
     public ResponseEntity<Map<String, String>> handleOrganizationAccessDenied(
             OrganizationAccessDeniedException exception) {
-
-        return ResponseEntity
-                .status(HttpStatus.FORBIDDEN)
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
                 .body(Map.of("message", exception.getMessage()));
     }
 
     @ExceptionHandler(InvalidPasswordResetTokenException.class)
     public ResponseEntity<Map<String, String>> handleInvalidPasswordResetToken(
             InvalidPasswordResetTokenException exception) {
-
-        return ResponseEntity
-                .status(HttpStatus.BAD_REQUEST)
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(Map.of("message", exception.getMessage()));
     }
+
     @ExceptionHandler(BranchNotFoundException.class)
     public ResponseEntity<Map<String, String>> handleBranchNotFound(
-            BranchNotFoundException ex) {
-
-        return ResponseEntity
-                .status(HttpStatus.NOT_FOUND)
-                .body(Map.of("message", ex.getMessage()));
+            BranchNotFoundException exception) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(Map.of("message", exception.getMessage()));
     }
 
-
+    @ExceptionHandler(DiagnosticTestNotFoundException.class)
     public ResponseEntity<Map<String, String>> handleDiagnosticTestNotFound(
-            DiagnosticTestNotFoundException ex) {
-
-        return ResponseEntity
-                .status(HttpStatus.NOT_FOUND)
-                .body(Map.of("message", ex.getMessage()));
+            DiagnosticTestNotFoundException exception) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(Map.of("message", exception.getMessage()));
     }
 }
