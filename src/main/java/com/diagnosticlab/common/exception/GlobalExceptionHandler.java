@@ -144,4 +144,21 @@ public class GlobalExceptionHandler {
                 .status(HttpStatus.BAD_REQUEST)
                 .body(Map.of("message", exception.getMessage()));
     }
+    @ExceptionHandler(BranchNotFoundException.class)
+    public ResponseEntity<Map<String, String>> handleBranchNotFound(
+            BranchNotFoundException ex) {
+
+        return ResponseEntity
+                .status(HttpStatus.NOT_FOUND)
+                .body(Map.of("message", ex.getMessage()));
+    }
+
+
+    public ResponseEntity<Map<String, String>> handleDiagnosticTestNotFound(
+            DiagnosticTestNotFoundException ex) {
+
+        return ResponseEntity
+                .status(HttpStatus.NOT_FOUND)
+                .body(Map.of("message", ex.getMessage()));
+    }
 }
