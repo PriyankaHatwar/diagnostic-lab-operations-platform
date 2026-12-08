@@ -1,4 +1,3 @@
-
 package com.diagnosticlab.catalog.repository;
 
 import java.util.List;
@@ -12,9 +11,16 @@ public interface DiagnosticTestRepository
         extends JpaRepository<DiagnosticTest, Long> {
 
     Optional<DiagnosticTest> findByIdAndOrganizationId(
-            Long testId,
-            Long organizationId
+        Long testId,
+        Long organizationId
     );
 
-    List<DiagnosticTest> findAllByOrganizationId(Long organizationId);
+    List<DiagnosticTest> findAllByOrganizationId(
+        Long organizationId
+    );
+
+    boolean existsByOrganizationIdAndTestCode(
+        Long organizationId,
+        String testCode
+    );
 }

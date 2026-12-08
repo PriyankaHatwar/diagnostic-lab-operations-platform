@@ -1,0 +1,19 @@
+$kind: http-request
+url: http://localhost:8080/api/v1/organizations/9/tests
+method: POST
+body:
+  type: json
+  content: |-
+    {
+      "testCode": "LFT",
+      "testName": "Liver Function Test",
+      "description": "Measures liver function",
+      "price": 700.00,
+      "sampleType": "BLOOD",
+      "turnaroundTimeHours": 24
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{json_web_token_18sl}}"
+order: 53000
