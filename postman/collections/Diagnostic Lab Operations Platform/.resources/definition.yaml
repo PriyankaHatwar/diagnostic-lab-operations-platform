@@ -75,3 +75,9 @@ variables:
   - key: json_web_token_144p
     secret: true
     disabled: false
+  - key: json_web_token_18sl
+    secret: true
+    disabled: false
+  - key: json_web_token_1dpw
+    secret: true
+    disabled: false
