@@ -2,6 +2,7 @@
 package com.diagnosticlab.iam.service;
 
 import org.springframework.security.core.Authentication;
+
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
@@ -121,6 +122,9 @@ public class OrganizationService {
     }
 
     @Transactional(readOnly = true)
+    public Long getActiveMembershipId(Long organizationId) {
+        return getActiveMembership(organizationId).getId();
+    }
     public void verifyOrganizationAdmin(Long organizationId) {
 
         OrganizationMembership membership =

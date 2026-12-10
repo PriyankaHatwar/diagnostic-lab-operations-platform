@@ -60,4 +60,19 @@ public class EmailService {
 
         mailSender.send(message);
     }
+
+    public void sendNotificationEmail(
+            String recipientEmail,
+            String subject,
+            String emailBody) {
+
+        SimpleMailMessage message = new SimpleMailMessage();
+
+        message.setFrom(senderEmail);
+        message.setTo(recipientEmail);
+        message.setSubject(subject);
+        message.setText(emailBody);
+
+        mailSender.send(message);
+    }
 }

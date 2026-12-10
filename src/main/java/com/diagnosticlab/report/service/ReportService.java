@@ -27,6 +27,8 @@ import com.diagnosticlab.result.domain.ResultDetail;
 import com.diagnosticlab.result.domain.TestResult;
 import com.diagnosticlab.result.repository.ResultDetailRepository;
 import com.diagnosticlab.result.repository.TestResultRepository;
+import org.springframework.context.ApplicationEventPublisher;
+import com.diagnosticlab.notification.event.ReportReleasedEvent;
 
 @Service
 public class ReportService {
@@ -39,6 +41,7 @@ public class ReportService {
     private final ResultDetailRepository resultDetailRepository;
     private final OrganizationService organizationService;
     private final ObjectMapper objectMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
     public ReportService(
             ReportRepository reportRepository,
@@ -48,7 +51,8 @@ public class ReportService {
             TestResultRepository testResultRepository,
             ResultDetailRepository resultDetailRepository,
             OrganizationService organizationService,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            ApplicationEventPublisher eventPublisher) {
 
         this.reportRepository = reportRepository;
         this.snapshotRepository = snapshotRepository;
@@ -58,6 +62,7 @@ public class ReportService {
         this.resultDetailRepository = resultDetailRepository;
         this.organizationService = organizationService;
         this.objectMapper = objectMapper;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -212,6 +217,13 @@ public class ReportService {
         report.setReleasedAt(LocalDateTime.now());
 
         Report releasedReport = reportRepository.save(report);
+        eventPublisher.publishEvent(
+                new ReportReleasedEvent(
+                        organizationId,
+                        releasedReport.getId(),
+                        releasedReport.getOrderId()
+                )
+        );
 
         List<ReportResultSnapshot> snapshots =
                 snapshotRepository
