@@ -1,0 +1,78 @@
+$kind: http-request
+url: http://localhost:8080/api/v1/organizations/9/analytics/branches
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{json_web_token_0c7b}}"
+scripts:
+  - type: afterResponse
+    code: "pm.test(\"Status code is 200\", function () {\r
+
+      \    pm.response.to.have.status(200);\r
+
+      });\r
+
+      \r
+
+      pm.test(\"Response is valid JSON array\", function () {\r
+
+      \    pm.response.to.be.json;\r
+
+      \    pm.expect(pm.response.json()).to.be.an(\"array\");\r
+
+      });\r
+
+      \r
+
+      const response = pm.response.json();\r
+
+      \r
+
+      pm.test(\"Branch analytics fields exist\", function () {\r
+
+      \    response.forEach(function (branch) {\r
+
+      \        pm.expect(branch).to.have.property(\"branchId\");\r
+
+      \        pm.expect(branch).to.have.property(\"branchName\");\r
+
+      \        pm.expect(branch).to.have.property(\"totalOrders\");\r
+
+      \        pm.expect(branch).to.have.property(\"totalRevenue\");\r
+
+      \        pm.expect(branch).to.have.property(\"totalSamples\");\r
+
+      \    });\r
+
+      });\r
+
+      \r
+
+      pm.test(\"Branch analytics fields have correct types\", function () {\r
+
+      \    response.forEach(function (branch) {\r
+
+      \        pm.expect(branch.branchId).to.be.a(\"number\");\r
+
+      \        pm.expect(branch.branchName).to.be.a(\"string\");\r
+
+      \        pm.expect(branch.totalOrders).to.be.a(\"number\");\r
+
+      \        pm.expect(branch.totalRevenue).to.be.a(\"number\");\r
+
+      \        pm.expect(branch.totalSamples).to.be.a(\"number\");\r
+
+      \    });\r
+
+      });\r
+
+      \r
+
+      pm.test(\"Response time is below 1000 ms\", function () {\r
+
+      \    pm.expect(pm.response.responseTime).to.be.below(1000);\r
+
+      });"
+    language: text/javascript
+order: 85000

@@ -1,0 +1,52 @@
+$kind: http-request
+url: http://localhost:8080/api/v1/organizations/9/analytics/reports
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{json_web_token_0c7b}}"
+scripts:
+  - type: afterResponse
+    code: "pm.test(\"Status code is 200\", function () {\r
+
+      \    pm.response.to.have.status(200);\r
+
+      });\r
+
+      \r
+
+      pm.test(\"Response is valid JSON\", function () {\r
+
+      \    pm.response.to.be.json;\r
+
+      });\r
+
+      \r
+
+      const response = pm.response.json();\r
+
+      \r
+
+      pm.test(\"Report analytics field exists\", function () {\r
+
+      \    pm.expect(response).to.have.property(\"statusBreakdown\");\r
+
+      });\r
+
+      \r
+
+      pm.test(\"Status breakdown has correct type\", function () {\r
+
+      \    pm.expect(response.statusBreakdown).to.be.an(\"object\");\r
+
+      });\r
+
+      \r
+
+      pm.test(\"Response time is below 1000 ms\", function () {\r
+
+      \    pm.expect(pm.response.responseTime).to.be.below(1000);\r
+
+      });"
+    language: text/javascript
+order: 84000
