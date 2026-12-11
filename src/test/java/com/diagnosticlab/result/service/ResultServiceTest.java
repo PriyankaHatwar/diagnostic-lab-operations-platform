@@ -33,203 +33,186 @@ import com.diagnosticlab.result.repository.TestResultRepository;
 import com.diagnosticlab.sample.domain.Sample;
 import com.diagnosticlab.sample.repository.SampleOrderTestRepository;
 import com.diagnosticlab.sample.repository.SampleRepository;
+import com.diagnosticlab.audit.service.AuditService;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.mockito.Spy;
 
 @ExtendWith(MockitoExtension.class)
 class ResultServiceTest {
 
-    @Mock
-    private TestResultRepository testResultRepository;
+	@Mock
+	private TestResultRepository testResultRepository;
 
-    @Mock
-    private ResultDetailRepository resultDetailRepository;
+	@Mock
+	private ResultDetailRepository resultDetailRepository;
 
-    @Mock
-    private ResultHistoryRepository resultHistoryRepository;
+	@Mock
+	private ResultHistoryRepository resultHistoryRepository;
 
-    @Mock
-    private SampleRepository sampleRepository;
+	@Mock
+	private SampleRepository sampleRepository;
 
-    @Mock
-    private SampleOrderTestRepository sampleOrderTestRepository;
+	@Mock
+	private SampleOrderTestRepository sampleOrderTestRepository;
 
-    @Mock
-    private TestOrderRepository testOrderRepository;
+	@Mock
+	private TestOrderRepository testOrderRepository;
 
-    @Mock
-    private OrderTestRepository orderTestRepository;
+	@Mock
+	private OrderTestRepository orderTestRepository;
 
-    @Mock
-    private OrganizationService organizationService;
+	@Mock
+	private OrganizationService organizationService;
 
-    @InjectMocks
-    private ResultService resultService;
+	@Mock
+	private AuditService auditService;
 
-    @AfterEach
-    void clearSecurityContext() {
-        SecurityContextHolder.clearContext();
-    }
+	@Spy
+	private ObjectMapper objectMapper = new ObjectMapper();
 
-    private void authenticateUser() {
-        Jwt jwt = Jwt.withTokenValue("test-token")
-                .header("alg", "none")
-                .subject("7")
-                .build();
+	@InjectMocks
+	private ResultService resultService;
 
-        var authentication =
-                new UsernamePasswordAuthenticationToken(jwt, null);
+	@AfterEach
+	void clearSecurityContext() {
+		SecurityContextHolder.clearContext();
+	}
 
-        SecurityContextHolder.getContext()
-                .setAuthentication(authentication);
-    }
+	private void authenticateUser() {
+		Jwt jwt = Jwt.withTokenValue("test-token").header("alg", "none").subject("7").build();
 
-    private Sample createSample(Long sampleId, Long organizationId, Long orderId) {
-        Sample sample = mock(Sample.class);
-        lenient().when(sample.getId()).thenReturn(sampleId);
-        lenient().when(sample.getOrganizationId()).thenReturn(organizationId);
-        lenient().when(sample.getOrderId()).thenReturn(orderId);
-        lenient().when(sample.getStatus()).thenReturn("IN_PROCESS");
-        return sample;
-    }
-    private ResultParameterRequest createParameter() {
-        ResultParameterRequest parameter = new ResultParameterRequest();
-        parameter.setParameterCode("hb");
-        parameter.setParameterName("Hemoglobin");
-        parameter.setResultValue("14");
-        parameter.setUnit("g/dL");
-        parameter.setReferenceRange("12-16");
-        parameter.setFlag("NORMAL");
+		var authentication = new UsernamePasswordAuthenticationToken(jwt, null);
 
-        return parameter;
-    }
+		SecurityContextHolder.getContext().setAuthentication(authentication);
+	}
 
-    @Test
-    void shouldCreateResultSuccessfully() {
-        authenticateUser();
+	private Sample createSample(Long sampleId, Long organizationId, Long orderId) {
+		Sample sample = mock(Sample.class);
+		lenient().when(sample.getId()).thenReturn(sampleId);
+		lenient().when(sample.getOrganizationId()).thenReturn(organizationId);
+		lenient().when(sample.getOrderId()).thenReturn(orderId);
+		lenient().when(sample.getStatus()).thenReturn("IN_PROCESS");
+		return sample;
+	}
 
-        Long organizationId = 9L;
-        Long orderId = 3L;
-        Long orderTestId = 4L;
-        Long sampleId = 3L;
+	private ResultParameterRequest createParameter() {
+		ResultParameterRequest parameter = new ResultParameterRequest();
+		parameter.setParameterCode("hb");
+		parameter.setParameterName("Hemoglobin");
+		parameter.setResultValue("14");
+		parameter.setUnit("g/dL");
+		parameter.setReferenceRange("12-16");
+		parameter.setFlag("NORMAL");
 
-        TestOrder testOrder = new TestOrder();
+		return parameter;
+	}
 
-        OrderTest orderTest = new OrderTest();
-        orderTest.setOrganizationId(organizationId);
-        orderTest.setOrderId(orderId);
-        orderTest.setStatus("PENDING");
+	@Test
+	void shouldCreateResultSuccessfully() {
+		authenticateUser();
 
-        Sample sample = createSample(sampleId, organizationId, orderId);
+		Long organizationId = 9L;
+		Long orderId = 3L;
+		Long orderTestId = 4L;
+		Long sampleId = 3L;
 
-        CreateResultRequest request = new CreateResultRequest();
-        request.setSampleId(sampleId);
-        request.setParameters(List.of(createParameter()));
+		TestOrder testOrder = new TestOrder();
 
-        when(testOrderRepository.findByIdAndOrganizationId(orderId, organizationId))
-                .thenReturn(Optional.of(testOrder));
+		OrderTest orderTest = new OrderTest();
+		orderTest.setOrganizationId(organizationId);
+		orderTest.setOrderId(orderId);
+		orderTest.setStatus("PENDING");
 
-        when(orderTestRepository.findByIdAndOrderIdAndOrganizationId(
-                orderTestId, orderId, organizationId))
-                .thenReturn(Optional.of(orderTest));
+		Sample sample = createSample(sampleId, organizationId, orderId);
 
-        when(sampleRepository.findByIdAndOrganizationId(sampleId, organizationId))
-                .thenReturn(Optional.of(sample));
+		CreateResultRequest request = new CreateResultRequest();
+		request.setSampleId(sampleId);
+		request.setParameters(List.of(createParameter()));
 
-        when(sampleOrderTestRepository
-                .existsByOrganizationIdAndSampleIdAndOrderTestId(
-                        organizationId, sampleId, orderTestId))
-                .thenReturn(true);
+		when(testOrderRepository.findByIdAndOrganizationId(orderId, organizationId)).thenReturn(Optional.of(testOrder));
 
-        when(testResultRepository.existsByOrganizationIdAndOrderTestId(
-                organizationId, orderTestId))
-                .thenReturn(false);
+		when(orderTestRepository.findByIdAndOrderIdAndOrganizationId(orderTestId, orderId, organizationId))
+				.thenReturn(Optional.of(orderTest));
 
-        when(testResultRepository.save(any(TestResult.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+		when(sampleRepository.findByIdAndOrganizationId(sampleId, organizationId)).thenReturn(Optional.of(sample));
 
-        when(resultDetailRepository.saveAll(any()))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+		when(sampleOrderTestRepository.existsByOrganizationIdAndSampleIdAndOrderTestId(organizationId, sampleId,
+				orderTestId)).thenReturn(true);
 
-        ResultResponse response = resultService.createResult(
-                organizationId, orderId, orderTestId, request);
+		when(testResultRepository.existsByOrganizationIdAndOrderTestId(organizationId, orderTestId)).thenReturn(false);
 
-        assertNotNull(response);
-        assertEquals(organizationId, response.getOrganizationId());
-        assertEquals("ENTERED", response.getResultStatus());
-        assertEquals(7L, response.getEnteredBy());
-        assertEquals(1, response.getParameters().size());
-        assertEquals("HB", response.getParameters().get(0).getParameterCode());
+		when(testResultRepository.save(any(TestResult.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        verify(testResultRepository).save(any(TestResult.class));
-        verify(resultDetailRepository).saveAll(any());
-    }
+		when(resultDetailRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-    @Test
-    void shouldRejectDuplicateResult() {
-        Long organizationId = 9L;
-        Long orderId = 3L;
-        Long orderTestId = 4L;
-        Long sampleId = 3L;
+		ResultResponse response = resultService.createResult(organizationId, orderId, orderTestId, request);
 
-        TestOrder testOrder = new TestOrder();
+		assertNotNull(response);
+		assertEquals(organizationId, response.getOrganizationId());
+		assertEquals("ENTERED", response.getResultStatus());
+		assertEquals(7L, response.getEnteredBy());
+		assertEquals(1, response.getParameters().size());
+		assertEquals("HB", response.getParameters().get(0).getParameterCode());
 
-        OrderTest orderTest = new OrderTest();
-        orderTest.setStatus("PENDING");
+		verify(testResultRepository).save(any(TestResult.class));
+		verify(resultDetailRepository).saveAll(any());
+	}
 
-        Sample sample = createSample(sampleId, organizationId, orderId);
+	@Test
+	void shouldRejectDuplicateResult() {
+		Long organizationId = 9L;
+		Long orderId = 3L;
+		Long orderTestId = 4L;
+		Long sampleId = 3L;
 
-        CreateResultRequest request = new CreateResultRequest();
-        request.setSampleId(sampleId);
-        request.setParameters(List.of(createParameter()));
+		TestOrder testOrder = new TestOrder();
 
-        when(testOrderRepository.findByIdAndOrganizationId(orderId, organizationId))
-                .thenReturn(Optional.of(testOrder));
+		OrderTest orderTest = new OrderTest();
+		orderTest.setStatus("PENDING");
 
-        when(orderTestRepository.findByIdAndOrderIdAndOrganizationId(
-                orderTestId, orderId, organizationId))
-                .thenReturn(Optional.of(orderTest));
+		Sample sample = createSample(sampleId, organizationId, orderId);
 
-        when(sampleRepository.findByIdAndOrganizationId(sampleId, organizationId))
-                .thenReturn(Optional.of(sample));
+		CreateResultRequest request = new CreateResultRequest();
+		request.setSampleId(sampleId);
+		request.setParameters(List.of(createParameter()));
 
-        when(sampleOrderTestRepository
-                .existsByOrganizationIdAndSampleIdAndOrderTestId(
-                        organizationId, sampleId, orderTestId))
-                .thenReturn(true);
+		when(testOrderRepository.findByIdAndOrganizationId(orderId, organizationId)).thenReturn(Optional.of(testOrder));
 
-        when(testResultRepository.existsByOrganizationIdAndOrderTestId(
-                organizationId, orderTestId))
-                .thenReturn(true);
+		when(orderTestRepository.findByIdAndOrderIdAndOrganizationId(orderTestId, orderId, organizationId))
+				.thenReturn(Optional.of(orderTest));
 
-        assertThrows(IllegalStateException.class,
-                () -> resultService.createResult(
-                        organizationId, orderId, orderTestId, request));
+		when(sampleRepository.findByIdAndOrganizationId(sampleId, organizationId)).thenReturn(Optional.of(sample));
 
-        verify(testResultRepository, never()).save(any());
-    }
+		when(sampleOrderTestRepository.existsByOrganizationIdAndSampleIdAndOrderTestId(organizationId, sampleId,
+				orderTestId)).thenReturn(true);
 
-    @Test
-    void shouldRejectResultForCancelledOrderTest() {
-        Long organizationId = 9L;
-        Long orderId = 3L;
-        Long orderTestId = 4L;
+		when(testResultRepository.existsByOrganizationIdAndOrderTestId(organizationId, orderTestId)).thenReturn(true);
 
-        TestOrder testOrder = new TestOrder();
+		assertThrows(IllegalStateException.class,
+				() -> resultService.createResult(organizationId, orderId, orderTestId, request));
 
-        OrderTest orderTest = new OrderTest();
-        orderTest.setStatus("CANCELLED");
+		verify(testResultRepository, never()).save(any());
+	}
 
-        when(testOrderRepository.findByIdAndOrganizationId(orderId, organizationId))
-                .thenReturn(Optional.of(testOrder));
+	@Test
+	void shouldRejectResultForCancelledOrderTest() {
+		Long organizationId = 9L;
+		Long orderId = 3L;
+		Long orderTestId = 4L;
 
-        when(orderTestRepository.findByIdAndOrderIdAndOrganizationId(
-                orderTestId, orderId, organizationId))
-                .thenReturn(Optional.of(orderTest));
+		TestOrder testOrder = new TestOrder();
 
-        assertThrows(IllegalStateException.class,
-                () -> resultService.createResult(
-                        organizationId, orderId, orderTestId,
-                        new CreateResultRequest()));
+		OrderTest orderTest = new OrderTest();
+		orderTest.setStatus("CANCELLED");
 
-        verify(testResultRepository, never()).save(any());
-    }
+		when(testOrderRepository.findByIdAndOrganizationId(orderId, organizationId)).thenReturn(Optional.of(testOrder));
+
+		when(orderTestRepository.findByIdAndOrderIdAndOrganizationId(orderTestId, orderId, organizationId))
+				.thenReturn(Optional.of(orderTest));
+
+		assertThrows(IllegalStateException.class,
+				() -> resultService.createResult(organizationId, orderId, orderTestId, new CreateResultRequest()));
+
+		verify(testResultRepository, never()).save(any());
+	}
 }

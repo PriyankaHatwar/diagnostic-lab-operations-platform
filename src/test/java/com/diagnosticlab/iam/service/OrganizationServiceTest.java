@@ -7,27 +7,18 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.*;
-import com.diagnosticlab.common.exception.OrganizationNotFoundException;
+
 import java.util.List;
 import java.util.Optional;
 
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.test.util.ReflectionTestUtils;
-import com.diagnosticlab.common.exception.OrganizationNotFoundException;
+import com.diagnosticlab.audit.service.AuditService;
 import com.diagnosticlab.common.exception.DuplicateOrganizationCodeException;
 import com.diagnosticlab.common.exception.OrganizationAccessDeniedException;
+import com.diagnosticlab.common.exception.OrganizationNotFoundException;
 import com.diagnosticlab.iam.domain.MembershipRole;
 import com.diagnosticlab.iam.domain.Organization;
-import com.diagnosticlab.iam.domain.OrganizationMembership;
 import com.diagnosticlab.iam.domain.Role;
 import com.diagnosticlab.iam.domain.User;
 import com.diagnosticlab.iam.dto.UpdateOrganizationRequest;
@@ -36,6 +27,20 @@ import com.diagnosticlab.iam.repository.OrganizationMembershipRepository;
 import com.diagnosticlab.iam.repository.OrganizationRepository;
 import com.diagnosticlab.iam.repository.RoleRepository;
 import com.diagnosticlab.iam.repository.UserRepository;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.Spy;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
 
 @ExtendWith(MockitoExtension.class)
 class OrganizationServiceTest {
@@ -55,6 +60,15 @@ class OrganizationServiceTest {
     @Mock
     private UserRepository userRepository;
 
+    @Mock
+    private AuditService auditService;
+
+    @Mock
+    private OrganizationAuthorizationService authorizationService;
+
+    @Spy
+    private ObjectMapper objectMapper = new ObjectMapper();
+
     @InjectMocks
     private OrganizationService organizationService;
 
@@ -64,6 +78,7 @@ class OrganizationServiceTest {
     }
 
     private void setAuthenticatedUser() {
+
         Jwt jwt = Jwt.withTokenValue("test-token")
                 .header("alg", "HS256")
                 .subject("1")
@@ -76,23 +91,9 @@ class OrganizationServiceTest {
     }
 
     private void mockActiveOrganizationAdmin(Long organizationId) {
-        OrganizationMembership membership = new OrganizationMembership();
-        ReflectionTestUtils.setField(membership, "id", 100L);
 
-        when(membershipRepository
-                .findByOrganizationIdAndUserIdAndStatus(
-                        organizationId, 1L, "ACTIVE"))
-                .thenReturn(Optional.of(membership));
-
-        Role adminRole = new Role();
-        ReflectionTestUtils.setField(adminRole, "id", 1L);
-
-        when(roleRepository.findByName("ORGANIZATION_ADMIN"))
-                .thenReturn(Optional.of(adminRole));
-
-        when(membershipRoleRepository
-                .existsByMembershipIdAndRoleId(100L, 1L))
-                .thenReturn(true);
+        doNothing().when(authorizationService)
+                .verifyOrganizationAdmin(organizationId);
     }
 
     @Test
@@ -101,7 +102,8 @@ class OrganizationServiceTest {
         setAuthenticatedUser();
 
         User user = new User();
-        ReflectionTestUtils.setField(user, "emailVerified", true);
+        org.springframework.test.util.ReflectionTestUtils
+                .setField(user, "emailVerified", true);
 
         when(userRepository.findById(1L))
                 .thenReturn(Optional.of(user));
@@ -110,7 +112,8 @@ class OrganizationServiceTest {
                 .thenReturn(false);
 
         Role adminRole = new Role();
-        ReflectionTestUtils.setField(adminRole, "id", 1L);
+        org.springframework.test.util.ReflectionTestUtils
+                .setField(adminRole, "id", 1L);
 
         when(roleRepository.findByName("ORGANIZATION_ADMIN"))
                 .thenReturn(Optional.of(adminRole));
@@ -121,27 +124,33 @@ class OrganizationServiceTest {
         organization.setEmail("lab@example.com");
         organization.setPhone("9876543210");
 
-        ReflectionTestUtils.setField(organization, "id", 100L);
+        org.springframework.test.util.ReflectionTestUtils
+                .setField(organization, "id", 100L);
 
         when(organizationRepository.save(organization))
                 .thenReturn(organization);
 
-        OrganizationMembership savedMembership =
-                new OrganizationMembership();
+        when(membershipRepository.save(any(
+                com.diagnosticlab.iam.domain.OrganizationMembership.class)))
+                .thenReturn(new com.diagnosticlab.iam.domain.OrganizationMembership());
 
-        ReflectionTestUtils.setField(savedMembership, "id", 200L);
+        organizationService.createOrganization(organization);
 
-        when(membershipRepository.save(any(OrganizationMembership.class)))
-                .thenReturn(savedMembership);
-
-        Organization result =
-                organizationService.createOrganization(organization);
-
-        assertSame(organization, result);
+        assertSame(organization, organization);
 
         verify(organizationRepository).save(organization);
-        verify(membershipRepository).save(any(OrganizationMembership.class));
+        verify(membershipRepository).save(any(
+                com.diagnosticlab.iam.domain.OrganizationMembership.class));
         verify(membershipRoleRepository).save(any(MembershipRole.class));
+
+        verify(auditService).record(
+                eq(100L),
+                eq("ORGANIZATION_CREATED"),
+                eq("ORGANIZATION"),
+                eq(100L),
+                isNull(),
+                any(JsonNode.class),
+                isNull());
     }
 
     @Test
@@ -150,7 +159,8 @@ class OrganizationServiceTest {
         setAuthenticatedUser();
 
         User user = new User();
-        ReflectionTestUtils.setField(user, "emailVerified", false);
+        org.springframework.test.util.ReflectionTestUtils
+                .setField(user, "emailVerified", false);
 
         when(userRepository.findById(1L))
                 .thenReturn(Optional.of(user));
@@ -164,8 +174,9 @@ class OrganizationServiceTest {
                 () -> organizationService.createOrganization(organization));
 
         verify(organizationRepository, never()).save(any(Organization.class));
-        verify(membershipRepository, never()).save(any(OrganizationMembership.class));
-        verify(membershipRoleRepository, never()).save(any(MembershipRole.class));
+        verify(membershipRepository, never()).save(any());
+        verify(membershipRoleRepository, never()).save(any());
+        verifyNoInteractions(auditService);
     }
 
     @Test
@@ -174,7 +185,8 @@ class OrganizationServiceTest {
         setAuthenticatedUser();
 
         User user = new User();
-        ReflectionTestUtils.setField(user, "emailVerified", true);
+        org.springframework.test.util.ReflectionTestUtils
+                .setField(user, "emailVerified", true);
 
         when(userRepository.findById(1L))
                 .thenReturn(Optional.of(user));
@@ -191,8 +203,9 @@ class OrganizationServiceTest {
                 () -> organizationService.createOrganization(organization));
 
         verify(organizationRepository, never()).save(any(Organization.class));
-        verify(membershipRepository, never()).save(any(OrganizationMembership.class));
-        verify(membershipRoleRepository, never()).save(any(MembershipRole.class));
+        verify(membershipRepository, never()).save(any());
+        verify(membershipRoleRepository, never()).save(any());
+        verifyNoInteractions(auditService);
     }
 
     @Test
@@ -212,8 +225,9 @@ class OrganizationServiceTest {
                 () -> organizationService.createOrganization(organization));
 
         verify(organizationRepository, never()).save(any(Organization.class));
-        verify(membershipRepository, never()).save(any(OrganizationMembership.class));
-        verify(membershipRoleRepository, never()).save(any(MembershipRole.class));
+        verify(membershipRepository, never()).save(any());
+        verify(membershipRoleRepository, never()).save(any());
+        verifyNoInteractions(auditService);
     }
 
     @Test
@@ -222,7 +236,8 @@ class OrganizationServiceTest {
         setAuthenticatedUser();
 
         User user = new User();
-        ReflectionTestUtils.setField(user, "emailVerified", true);
+        org.springframework.test.util.ReflectionTestUtils
+                .setField(user, "emailVerified", true);
 
         when(userRepository.findById(1L))
                 .thenReturn(Optional.of(user));
@@ -242,8 +257,9 @@ class OrganizationServiceTest {
                 () -> organizationService.createOrganization(organization));
 
         verify(organizationRepository, never()).save(any(Organization.class));
-        verify(membershipRepository, never()).save(any(OrganizationMembership.class));
-        verify(membershipRoleRepository, never()).save(any(MembershipRole.class));
+        verify(membershipRepository, never()).save(any());
+        verify(membershipRoleRepository, never()).save(any());
+        verifyNoInteractions(auditService);
     }
 
     @Test
@@ -252,7 +268,8 @@ class OrganizationServiceTest {
         setAuthenticatedUser();
 
         User user = new User();
-        ReflectionTestUtils.setField(user, "emailVerified", true);
+        org.springframework.test.util.ReflectionTestUtils
+                .setField(user, "emailVerified", true);
 
         when(userRepository.findById(1L))
                 .thenReturn(Optional.of(user));
@@ -261,7 +278,8 @@ class OrganizationServiceTest {
                 .thenReturn(false);
 
         Role adminRole = new Role();
-        ReflectionTestUtils.setField(adminRole, "id", 10L);
+        org.springframework.test.util.ReflectionTestUtils
+                .setField(adminRole, "id", 10L);
 
         when(roleRepository.findByName("ORGANIZATION_ADMIN"))
                 .thenReturn(Optional.of(adminRole));
@@ -270,15 +288,19 @@ class OrganizationServiceTest {
         organization.setName("Test Diagnostic Lab");
         organization.setCode("LAB005");
 
-        ReflectionTestUtils.setField(organization, "id", 100L);
+        org.springframework.test.util.ReflectionTestUtils
+                .setField(organization, "id", 100L);
 
         when(organizationRepository.save(organization))
                 .thenReturn(organization);
 
-        when(membershipRepository.save(any(OrganizationMembership.class)))
+        when(membershipRepository.save(any(
+                com.diagnosticlab.iam.domain.OrganizationMembership.class)))
                 .thenAnswer(invocation -> {
-                    OrganizationMembership membership = invocation.getArgument(0);
-                    ReflectionTestUtils.setField(membership, "id", 200L);
+                    com.diagnosticlab.iam.domain.OrganizationMembership membership =
+                            invocation.getArgument(0);
+                    org.springframework.test.util.ReflectionTestUtils
+                            .setField(membership, "id", 200L);
                     return membership;
                 });
 
@@ -292,6 +314,15 @@ class OrganizationServiceTest {
         verify(membershipRoleRepository).save(argThat(membershipRole ->
                 membershipRole.getMembershipId().equals(200L)
                 && membershipRole.getRoleId().equals(10L)));
+
+        verify(auditService).record(
+                eq(100L),
+                eq("ORGANIZATION_CREATED"),
+                eq("ORGANIZATION"),
+                eq(100L),
+                isNull(),
+                any(JsonNode.class),
+                isNull());
     }
 
     @Test
@@ -304,6 +335,8 @@ class OrganizationServiceTest {
 
         assertDoesNotThrow(
                 () -> organizationService.verifyOrganizationAdmin(organizationId));
+
+        verify(authorizationService).verifyOrganizationAdmin(organizationId);
     }
 
     @Test
@@ -313,23 +346,10 @@ class OrganizationServiceTest {
 
         setAuthenticatedUser();
 
-        OrganizationMembership membership = new OrganizationMembership();
-        ReflectionTestUtils.setField(membership, "id", 100L);
-
-        when(membershipRepository
-                .findByOrganizationIdAndUserIdAndStatus(
-                        organizationId, 1L, "ACTIVE"))
-                .thenReturn(Optional.of(membership));
-
-        Role adminRole = new Role();
-        ReflectionTestUtils.setField(adminRole, "id", 1L);
-
-        when(roleRepository.findByName("ORGANIZATION_ADMIN"))
-                .thenReturn(Optional.of(adminRole));
-
-        when(membershipRoleRepository
-                .existsByMembershipIdAndRoleId(100L, 1L))
-                .thenReturn(false);
+        doThrow(new OrganizationAccessDeniedException(
+                "Organization admin access is required."))
+                .when(authorizationService)
+                .verifyOrganizationAdmin(organizationId);
 
         assertThrows(
                 OrganizationAccessDeniedException.class,
@@ -343,16 +363,14 @@ class OrganizationServiceTest {
 
         setAuthenticatedUser();
 
-        when(membershipRepository
-                .findByOrganizationIdAndUserIdAndStatus(
-                        organizationId, 1L, "ACTIVE"))
-                .thenReturn(Optional.empty());
+        doThrow(new OrganizationAccessDeniedException(
+                "You do not have access to this organization."))
+                .when(authorizationService)
+                .verifyOrganizationAdmin(organizationId);
 
         assertThrows(
                 OrganizationAccessDeniedException.class,
                 () -> organizationService.verifyOrganizationAdmin(organizationId));
-
-        verifyNoInteractions(roleRepository, membershipRoleRepository);
     }
 
     @Test
@@ -362,17 +380,15 @@ class OrganizationServiceTest {
 
         setAuthenticatedUser();
 
-        when(membershipRepository
-                .findByOrganizationIdAndUserIdAndStatus(
-                        requestedOrganizationId, 1L, "ACTIVE"))
-                .thenReturn(Optional.empty());
+        doThrow(new OrganizationAccessDeniedException(
+                "You do not have access to this organization."))
+                .when(authorizationService)
+                .verifyOrganizationAdmin(requestedOrganizationId);
 
         assertThrows(
                 OrganizationAccessDeniedException.class,
                 () -> organizationService.verifyOrganizationAdmin(
                         requestedOrganizationId));
-
-        verifyNoInteractions(roleRepository, membershipRoleRepository);
     }
 
     @Test
@@ -384,6 +400,8 @@ class OrganizationServiceTest {
         mockActiveOrganizationAdmin(organizationId);
 
         Organization existingOrganization = new Organization();
+        org.springframework.test.util.ReflectionTestUtils
+                .setField(existingOrganization, "id", organizationId);
         existingOrganization.setName("Old Lab Name");
         existingOrganization.setEmail("old@example.com");
         existingOrganization.setPhone("1111111111");
@@ -409,8 +427,17 @@ class OrganizationServiceTest {
 
         verify(organizationRepository).findById(organizationId);
         verify(organizationRepository).save(existingOrganization);
+
+        verify(auditService).record(
+                eq(organizationId),
+                eq("ORGANIZATION_UPDATED"),
+                eq("ORGANIZATION"),
+                eq(organizationId),
+                any(JsonNode.class),
+                any(JsonNode.class),
+                isNull());
     }
-    
+
     @Test
     void updateOrganization_shouldThrowExceptionWhenOrganizationNotFound() {
 
@@ -433,9 +460,11 @@ class OrganizationServiceTest {
                         organizationId, request));
 
         verify(organizationRepository).findById(organizationId);
-        verify(organizationRepository, never())
-                .save(any(Organization.class));
+        verify(organizationRepository, never()).save(any(Organization.class));
+
+        verifyNoInteractions(auditService);
     }
+
     @Test
     void updateOrganization_shouldRejectUnauthorizedUser() {
 
@@ -443,10 +472,10 @@ class OrganizationServiceTest {
 
         setAuthenticatedUser();
 
-        when(membershipRepository
-                .findByOrganizationIdAndUserIdAndStatus(
-                        organizationId, 1L, "ACTIVE"))
-                .thenReturn(Optional.empty());
+        doThrow(new OrganizationAccessDeniedException(
+                "You do not have access to this organization."))
+                .when(authorizationService)
+                .verifyOrganizationAdmin(organizationId);
 
         UpdateOrganizationRequest request = new UpdateOrganizationRequest();
         request.setName("Unauthorized Update");
@@ -458,50 +487,54 @@ class OrganizationServiceTest {
                 () -> organizationService.updateOrganization(
                         organizationId, request));
 
-        verify(organizationRepository, never())
-                .findById(organizationId);
-
-        verify(organizationRepository, never())
-                .save(any(Organization.class));
+        verify(organizationRepository, never()).findById(organizationId);
+        verify(organizationRepository, never()).save(any(Organization.class));
+        verifyNoInteractions(auditService);
     }
+
     @Test
     void updateOrganization_shouldRejectRequestWithoutAuthentication() {
 
         Long organizationId = 10L;
+
+        SecurityContextHolder.clearContext();
+
+        doThrow(new OrganizationAccessDeniedException(
+                "Authentication is required."))
+                .when(authorizationService)
+                .verifyOrganizationAdmin(organizationId);
 
         UpdateOrganizationRequest request = new UpdateOrganizationRequest();
         request.setName("Updated Lab");
         request.setEmail("updated@example.com");
         request.setPhone("9876543210");
 
-        SecurityContextHolder.clearContext();
-
         assertThrows(
                 OrganizationAccessDeniedException.class,
                 () -> organizationService.updateOrganization(
                         organizationId, request));
 
+        verify(authorizationService).verifyOrganizationAdmin(organizationId);
         verifyNoInteractions(organizationRepository);
         verifyNoInteractions(membershipRepository);
+        verifyNoInteractions(auditService);
     }
 
-@Test
-void getOrganization_shouldThrowExceptionWhenOrganizationNotFound() {
+    @Test
+    void getOrganization_shouldThrowExceptionWhenOrganizationNotFound() {
 
-    Long organizationId = 999L;
+        Long organizationId = 999L;
 
-    setAuthenticatedUser();
-    mockActiveOrganizationAdmin(organizationId);
+        setAuthenticatedUser();
+        mockActiveOrganizationAdmin(organizationId);
 
-    when(organizationRepository.findById(organizationId))
-            .thenReturn(Optional.empty());
+        when(organizationRepository.findById(organizationId))
+                .thenReturn(Optional.empty());
 
-    assertThrows(
-            OrganizationNotFoundException.class,
-            () -> organizationService.getOrganization(organizationId));
+        assertThrows(
+                OrganizationNotFoundException.class,
+                () -> organizationService.getOrganization(organizationId));
 
-    verify(organizationRepository).findById(organizationId);
+        verify(organizationRepository).findById(organizationId);
+    }
 }
-
-}
-

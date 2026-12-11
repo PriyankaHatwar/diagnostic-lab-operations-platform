@@ -11,6 +11,7 @@ import java.util.Set;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -18,6 +19,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.diagnosticlab.audit.service.AuditService;
 import com.diagnosticlab.common.exception.OrganizationAccessDeniedException;
 import com.diagnosticlab.iam.service.OrganizationService;
 import com.diagnosticlab.order.domain.OrderTest;
@@ -51,6 +53,7 @@ public class ResultService {
     private final OrderTestRepository orderTestRepository;
     private final OrganizationService organizationService;
     private final ObjectMapper objectMapper;
+    private final AuditService auditService;
 
     public ResultService(
             TestResultRepository testResultRepository,
@@ -61,7 +64,8 @@ public class ResultService {
             TestOrderRepository testOrderRepository,
             OrderTestRepository orderTestRepository,
             OrganizationService organizationService,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            AuditService auditService) {
 
         this.testResultRepository = testResultRepository;
         this.resultDetailRepository = resultDetailRepository;
@@ -72,6 +76,7 @@ public class ResultService {
         this.orderTestRepository = orderTestRepository;
         this.organizationService = organizationService;
         this.objectMapper = objectMapper;
+        this.auditService = auditService;
     }
 
     @Transactional
@@ -157,7 +162,6 @@ public class ResultService {
         List<ResultDetail> details = new ArrayList<>();
 
         for (ResultParameterRequest parameter : request.getParameters()) {
-
             ResultDetail detail = new ResultDetail();
             detail.setOrganizationId(organizationId);
             detail.setTestResultId(savedResult.getId());
@@ -169,12 +173,24 @@ public class ResultService {
             detail.setUnit(parameter.getUnit());
             detail.setReferenceRange(parameter.getReferenceRange());
             detail.setFlag(parameter.getFlag());
-
             details.add(detail);
         }
 
         List<ResultDetail> savedDetails =
                 resultDetailRepository.saveAll(details);
+
+        ObjectNode newValues = objectMapper.createObjectNode();
+        newValues.put("status", "ENTERED");
+
+        auditService.record(
+                organizationId,
+                "RESULT_ENTERED",
+                "RESULT",
+                savedResult.getId(),
+                null,
+                newValues,
+                null
+        );
 
         return mapToResponse(savedResult, savedDetails);
     }
@@ -196,7 +212,6 @@ public class ResultService {
 
         if (!"ENTERED".equals(currentStatus)
                 && !"CORRECTED".equals(currentStatus)) {
-
             throw new IllegalStateException(
                     "Only ENTERED or CORRECTED results can be verified.");
         }
@@ -229,6 +244,22 @@ public class ResultService {
                 newPayload,
                 request.getReason().trim(),
                 authenticatedUserId
+        );
+
+        ObjectNode oldValues = objectMapper.createObjectNode();
+        oldValues.put("status", currentStatus);
+
+        ObjectNode newValues = objectMapper.createObjectNode();
+        newValues.put("status", "VERIFIED");
+
+        auditService.record(
+                organizationId,
+                "RESULT_VERIFIED",
+                "RESULT",
+                resultId,
+                oldValues,
+                newValues,
+                null
         );
 
         return mapToResponse(verifiedResult, details);
@@ -272,7 +303,6 @@ public class ResultService {
         List<ResultDetail> correctedDetails = new ArrayList<>();
 
         for (ResultParameterRequest parameter : request.getParameters()) {
-
             ResultDetail detail = new ResultDetail();
             detail.setOrganizationId(organizationId);
             detail.setTestResultId(resultId);
@@ -284,7 +314,6 @@ public class ResultService {
             detail.setUnit(parameter.getUnit());
             detail.setReferenceRange(parameter.getReferenceRange());
             detail.setFlag(parameter.getFlag());
-
             correctedDetails.add(detail);
         }
 
@@ -309,6 +338,22 @@ public class ResultService {
                 newPayload,
                 request.getReason().trim(),
                 authenticatedUserId
+        );
+
+        ObjectNode oldValues = objectMapper.createObjectNode();
+        oldValues.put("status", "VERIFIED");
+
+        ObjectNode newValues = objectMapper.createObjectNode();
+        newValues.put("status", "CORRECTED");
+
+        auditService.record(
+                organizationId,
+                "RESULT_CORRECTED",
+                "RESULT",
+                resultId,
+                oldValues,
+                newValues,
+                null
         );
 
         return mapToResponse(correctedResult, savedDetails);
@@ -357,7 +402,6 @@ public class ResultService {
         List<ResultHistoryResponse> responses = new ArrayList<>();
 
         for (ResultHistory history : historyRecords) {
-
             ResultHistoryResponse response = new ResultHistoryResponse(
                     history.getId(),
                     history.getTestResultId(),
@@ -383,7 +427,6 @@ public class ResultService {
             Long changedBy) {
 
         ResultHistory history = new ResultHistory();
-
         history.setOrganizationId(organizationId);
         history.setTestResultId(resultId);
         history.setOldResultPayload(oldPayload);
@@ -411,7 +454,6 @@ public class ResultService {
         List<Map<String, Object>> parameters = new ArrayList<>();
 
         for (ResultDetail detail : details) {
-
             Map<String, Object> parameter = new LinkedHashMap<>();
 
             parameter.put("parameterCode", detail.getParameterCode());
@@ -442,7 +484,6 @@ public class ResultService {
         Set<String> parameterCodes = new HashSet<>();
 
         for (ResultParameterRequest parameter : parameters) {
-
             String normalizedCode =
                     parameter.getParameterCode().trim().toUpperCase();
 
@@ -460,7 +501,6 @@ public class ResultService {
 
         if (authentication == null
                 || !(authentication.getPrincipal() instanceof Jwt)) {
-
             throw new OrganizationAccessDeniedException(
                     "Authentication is required.");
         }
@@ -489,7 +529,6 @@ public class ResultService {
         List<ResultParameterRequest> parameters = new ArrayList<>();
 
         for (ResultDetail detail : details) {
-
             ResultParameterRequest parameter =
                     new ResultParameterRequest();
 

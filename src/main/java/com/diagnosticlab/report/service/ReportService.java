@@ -13,6 +13,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.diagnosticlab.audit.service.AuditService;
 import com.diagnosticlab.iam.service.OrganizationService;
 import com.diagnosticlab.order.domain.OrderTest;
 import com.diagnosticlab.order.repository.OrderTestRepository;
@@ -42,6 +43,7 @@ public class ReportService {
     private final OrganizationService organizationService;
     private final ObjectMapper objectMapper;
     private final ApplicationEventPublisher eventPublisher;
+    private final AuditService auditService;
 
     public ReportService(
             ReportRepository reportRepository,
@@ -52,7 +54,8 @@ public class ReportService {
             ResultDetailRepository resultDetailRepository,
             OrganizationService organizationService,
             ObjectMapper objectMapper,
-            ApplicationEventPublisher eventPublisher) {
+            ApplicationEventPublisher eventPublisher,
+            AuditService auditService) {
 
         this.reportRepository = reportRepository;
         this.snapshotRepository = snapshotRepository;
@@ -63,6 +66,7 @@ public class ReportService {
         this.organizationService = organizationService;
         this.objectMapper = objectMapper;
         this.eventPublisher = eventPublisher;
+        this.auditService = auditService;
     }
 
     @Transactional
@@ -217,6 +221,23 @@ public class ReportService {
         report.setReleasedAt(LocalDateTime.now());
 
         Report releasedReport = reportRepository.save(report);
+
+        var oldValues = objectMapper.createObjectNode();
+        oldValues.put("status", "DRAFT");
+
+        var newValues = objectMapper.createObjectNode();
+        newValues.put("status", "RELEASED");
+
+        auditService.record(
+                organizationId,
+                "REPORT_RELEASED",
+                "REPORT",
+                releasedReport.getId(),
+                oldValues,
+                newValues,
+                null
+        );
+
         eventPublisher.publishEvent(
                 new ReportReleasedEvent(
                         organizationId,

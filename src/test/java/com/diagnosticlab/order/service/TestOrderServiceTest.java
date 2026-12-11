@@ -18,10 +18,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.diagnosticlab.audit.service.AuditService;
 import com.diagnosticlab.catalog.domain.DiagnosticTest;
 import com.diagnosticlab.catalog.repository.DiagnosticTestRepository;
+import com.diagnosticlab.common.exception.BranchNotFoundException;
 import com.diagnosticlab.iam.domain.Branch;
 import com.diagnosticlab.iam.repository.BranchRepository;
 import com.diagnosticlab.iam.service.OrganizationService;
@@ -33,8 +37,6 @@ import com.diagnosticlab.order.repository.OrderTestRepository;
 import com.diagnosticlab.order.repository.TestOrderRepository;
 import com.diagnosticlab.patient.domain.Patient;
 import com.diagnosticlab.patient.repository.PatientRepository;
-
-import com.diagnosticlab.common.exception.BranchNotFoundException;
 
 @ExtendWith(MockitoExtension.class)
 class TestOrderServiceTest {
@@ -56,6 +58,12 @@ class TestOrderServiceTest {
 
     @Mock
     private OrganizationService organizationService;
+
+    @Mock
+    private AuditService auditService;
+
+    @Spy
+    private ObjectMapper objectMapper = new ObjectMapper();
 
     @InjectMocks
     private TestOrderService testOrderService;
@@ -133,6 +141,16 @@ class TestOrderServiceTest {
                 .verifyOrganizationAdmin(organizationId);
         verify(testOrderRepository).save(any(TestOrder.class));
         verify(orderTestRepository).saveAll(any());
+
+        verify(auditService).record(
+                org.mockito.ArgumentMatchers.eq(organizationId),
+                org.mockito.ArgumentMatchers.eq("TEST_ORDER_CREATED"),
+                org.mockito.ArgumentMatchers.eq("TEST_ORDER"),
+                org.mockito.ArgumentMatchers.eq(100L),
+                org.mockito.ArgumentMatchers.isNull(),
+                any(),
+                org.mockito.ArgumentMatchers.isNull()
+        );
     }
 
     @Test
@@ -152,8 +170,8 @@ class TestOrderServiceTest {
                 .thenReturn(Optional.empty());
 
         assertThrows(BranchNotFoundException.class, () ->
-        testOrderService.createOrder(organizationId, request)
-    );
+                testOrderService.createOrder(organizationId, request)
+        );
 
         verify(testOrderRepository, never()).save(any(TestOrder.class));
     }
@@ -164,7 +182,6 @@ class TestOrderServiceTest {
         Long organizationId = 1L;
 
         Branch branch = mock(Branch.class);
-
         when(branch.getStatus()).thenReturn("ACTIVE");
 
         Patient patient = mock(Patient.class);
@@ -197,7 +214,6 @@ class TestOrderServiceTest {
         Long organizationId = 1L;
 
         Branch branch = mock(Branch.class);
-
         when(branch.getStatus()).thenReturn("ACTIVE");
 
         Patient patient = mock(Patient.class);
@@ -238,7 +254,6 @@ class TestOrderServiceTest {
         Long organizationId = 1L;
 
         Branch branch = mock(Branch.class);
-
         when(branch.getStatus()).thenReturn("ACTIVE");
 
         Patient patient = mock(Patient.class);

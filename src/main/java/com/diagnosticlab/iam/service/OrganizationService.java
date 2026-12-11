@@ -1,13 +1,16 @@
 
 package com.diagnosticlab.iam.service;
 
-import org.springframework.security.core.Authentication;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.diagnosticlab.audit.service.AuditService;
 import com.diagnosticlab.common.exception.DuplicateOrganizationCodeException;
 import com.diagnosticlab.common.exception.OrganizationAccessDeniedException;
 import com.diagnosticlab.common.exception.OrganizationNotFoundException;
@@ -31,19 +34,28 @@ public class OrganizationService {
     private final MembershipRoleRepository membershipRoleRepository;
     private final RoleRepository roleRepository;
     private final UserRepository userRepository;
+    private final AuditService auditService;
+    private final ObjectMapper objectMapper;
+    private final OrganizationAuthorizationService authorizationService;
 
     public OrganizationService(
             OrganizationRepository organizationRepository,
             OrganizationMembershipRepository membershipRepository,
             MembershipRoleRepository membershipRoleRepository,
             RoleRepository roleRepository,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            AuditService auditService,
+            ObjectMapper objectMapper,
+            OrganizationAuthorizationService authorizationService) {
 
         this.organizationRepository = organizationRepository;
         this.membershipRepository = membershipRepository;
         this.membershipRoleRepository = membershipRoleRepository;
         this.roleRepository = roleRepository;
         this.userRepository = userRepository;
+        this.auditService = auditService;
+        this.objectMapper = objectMapper;
+        this.authorizationService = authorizationService;
     }
 
     @Transactional
@@ -87,6 +99,18 @@ public class OrganizationService {
 
         membershipRoleRepository.save(membershipRole);
 
+        ObjectNode newValues = objectMapper.createObjectNode();
+        newValues.put("name", savedOrganization.getName());
+
+        auditService.record(
+                savedOrganization.getId(),
+                "ORGANIZATION_CREATED",
+                "ORGANIZATION",
+                savedOrganization.getId(),
+                null,
+                newValues,
+                null);
+
         return savedOrganization;
     }
 
@@ -114,36 +138,40 @@ public class OrganizationService {
                         new OrganizationNotFoundException(
                                 "Organization not found."));
 
+        String oldName = organization.getName();
+
         organization.setName(request.getName());
         organization.setEmail(request.getEmail());
         organization.setPhone(request.getPhone());
 
-        return organizationRepository.save(organization);
+        Organization savedOrganization =
+                organizationRepository.save(organization);
+
+        ObjectNode oldValues = objectMapper.createObjectNode();
+        oldValues.put("name", oldName);
+
+        ObjectNode newValues = objectMapper.createObjectNode();
+        newValues.put("name", savedOrganization.getName());
+
+        auditService.record(
+                organizationId,
+                "ORGANIZATION_UPDATED",
+                "ORGANIZATION",
+                savedOrganization.getId(),
+                oldValues,
+                newValues,
+                null);
+
+        return savedOrganization;
     }
 
     @Transactional(readOnly = true)
     public Long getActiveMembershipId(Long organizationId) {
         return getActiveMembership(organizationId).getId();
     }
+
     public void verifyOrganizationAdmin(Long organizationId) {
-
-        OrganizationMembership membership =
-                getActiveMembership(organizationId);
-
-        Role adminRole = roleRepository.findByName("ORGANIZATION_ADMIN")
-                .orElseThrow(() ->
-                        new OrganizationAccessDeniedException(
-                                "Organization admin access is required."));
-
-        boolean hasAdminRole =
-                membershipRoleRepository.existsByMembershipIdAndRoleId(
-                        membership.getId(),
-                        adminRole.getId());
-
-        if (!hasAdminRole) {
-            throw new OrganizationAccessDeniedException(
-                    "Organization admin access is required.");
-        }
+        authorizationService.verifyOrganizationAdmin(organizationId);
     }
 
     private OrganizationMembership getActiveMembership(

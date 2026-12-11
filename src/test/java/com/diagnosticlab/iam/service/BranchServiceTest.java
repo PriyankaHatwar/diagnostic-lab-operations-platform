@@ -1,33 +1,39 @@
 
 package com.diagnosticlab.iam.service;
 
+import java.util.List;
 import java.util.Optional;
 
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
-import com.diagnosticlab.common.exception.OrganizationNotFoundException;
+import com.diagnosticlab.audit.service.AuditService;
 import com.diagnosticlab.common.exception.DuplicateBranchCodeException;
 import com.diagnosticlab.common.exception.OrganizationAccessDeniedException;
+import com.diagnosticlab.common.exception.OrganizationNotFoundException;
 import com.diagnosticlab.iam.domain.Branch;
 import com.diagnosticlab.iam.domain.Organization;
 import com.diagnosticlab.iam.dto.UpdateBranchRequest;
 import com.diagnosticlab.iam.repository.BranchRepository;
 import com.diagnosticlab.iam.repository.OrganizationRepository;
-import com.diagnosticlab.common.exception.OrganizationNotFoundException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.Spy;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import java.util.List;
-import java.util.List;
-
-
 
 @ExtendWith(MockitoExtension.class)
 class BranchServiceTest {
@@ -41,6 +47,12 @@ class BranchServiceTest {
     @Mock
     private OrganizationService organizationService;
 
+    @Mock
+    private AuditService auditService;
+
+    @Spy
+    private ObjectMapper objectMapper = new ObjectMapper();
+
     @InjectMocks
     private BranchService branchService;
 
@@ -51,10 +63,12 @@ class BranchServiceTest {
         Long organizationId = 9L;
 
         Organization organization = new Organization();
-        Branch branch = new Branch();
 
+        Branch branch = new Branch();
         branch.setName("Nashik Main Branch");
         branch.setCode("NASHIK06");
+
+        ReflectionTestUtils.setField(branch, "id", 6L);
 
         when(organizationRepository.findById(organizationId))
                 .thenReturn(Optional.of(organization));
@@ -63,18 +77,30 @@ class BranchServiceTest {
                 organizationId, "NASHIK06"))
                 .thenReturn(false);
 
-        when(branchRepository.save(branch)).thenReturn(branch);
+        when(branchRepository.save(branch))
+                .thenReturn(branch);
 
-   
-        Branch savedBranch = branchService.createBranch(organizationId, branch);
+        Branch savedBranch = branchService.createBranch(
+                organizationId, branch);
 
         assertSame(branch, savedBranch);
         assertEquals("Nashik Main Branch", savedBranch.getName());
         assertEquals("NASHIK06", savedBranch.getCode());
         assertSame(organization, savedBranch.getOrganization());
 
-        verify(organizationService).verifyOrganizationAdmin(organizationId);
+        verify(organizationService)
+                .verifyOrganizationAdmin(organizationId);
+
         verify(branchRepository).save(branch);
+
+        verify(auditService).record(
+                eq(organizationId),
+                eq("BRANCH_CREATED"),
+                eq("BRANCH"),
+                eq(6L),
+                isNull(),
+                any(JsonNode.class),
+                isNull());
     }
 
     // 2. Reject duplicate branch code
@@ -92,10 +118,11 @@ class BranchServiceTest {
 
         assertThrows(
                 DuplicateBranchCodeException.class,
-                () -> branchService.createBranch(organizationId, branch)
-        );
+                () -> branchService.createBranch(organizationId, branch));
 
         verify(branchRepository, never()).save(branch);
+        verify(auditService, never()).record(
+                any(), any(), any(), any(), any(), any(), any());
     }
 
     // 3. Reject unauthorized user
@@ -114,10 +141,11 @@ class BranchServiceTest {
 
         assertThrows(
                 OrganizationAccessDeniedException.class,
-                () -> branchService.createBranch(organizationId, branch)
-        );
+                () -> branchService.createBranch(organizationId, branch));
 
         verify(branchRepository, never()).save(branch);
+        verify(auditService, never()).record(
+                any(), any(), any(), any(), any(), any(), any());
     }
 
     // 4. Handle organization not found
@@ -138,10 +166,11 @@ class BranchServiceTest {
 
         assertThrows(
                 IllegalStateException.class,
-                () -> branchService.createBranch(organizationId, branch)
-        );
+                () -> branchService.createBranch(organizationId, branch));
 
         verify(branchRepository, never()).save(branch);
+        verify(auditService, never()).record(
+                any(), any(), any(), any(), any(), any(), any());
     }
 
     // 5. Update branch successfully
@@ -152,6 +181,8 @@ class BranchServiceTest {
         Long branchId = 6L;
 
         Branch existingBranch = new Branch();
+        ReflectionTestUtils.setField(existingBranch, "id", branchId);
+
         existingBranch.setName("Nashik Main Branch");
         existingBranch.setCode("NASHIK06");
         existingBranch.setCity("Nashik");
@@ -192,281 +223,306 @@ class BranchServiceTest {
         assertEquals("422005", updatedBranch.getPincode());
         assertEquals("ACTIVE", updatedBranch.getStatus());
 
-        verify(organizationService).verifyOrganizationAdmin(organizationId);
+        verify(organizationService)
+                .verifyOrganizationAdmin(organizationId);
+
         verify(branchRepository).save(existingBranch);
+
+        verify(auditService).record(
+                eq(organizationId),
+                eq("BRANCH_UPDATED"),
+                eq("BRANCH"),
+                eq(branchId),
+                any(JsonNode.class),
+                any(JsonNode.class),
+                isNull());
     }
-    
-
-@Test
-void updateBranch_shouldThrowExceptionWhenDuplicateCodeExists() {
 
-    Long organizationId = 9L;
-    Long branchId = 6L;
+    @Test
+    void updateBranch_shouldThrowExceptionWhenDuplicateCodeExists() {
 
-    Branch existingBranch = new Branch();
-    existingBranch.setName("Nashik Main Branch");
-    existingBranch.setCode("NASHIK06");
+        Long organizationId = 9L;
+        Long branchId = 6L;
 
-    UpdateBranchRequest request = new UpdateBranchRequest();
-    request.setName("Updated Nashik Branch");
-    request.setCode("NASHIK07");
-    request.setCity("Nashik");
-    request.setState("Maharashtra");
-    request.setPincode("422005");
+        Branch existingBranch = new Branch();
+        ReflectionTestUtils.setField(existingBranch, "id", branchId);
+        existingBranch.setName("Nashik Main Branch");
+        existingBranch.setCode("NASHIK06");
 
-    when(branchRepository.findByIdAndOrganization_Id(
-            branchId, organizationId))
-            .thenReturn(Optional.of(existingBranch));
-
-    when(branchRepository.existsByOrganization_IdAndCodeAndIdNot(
-            organizationId, "NASHIK07", branchId))
-            .thenReturn(true);
-
-    assertThrows(
-            DuplicateBranchCodeException.class,
-            () -> branchService.updateBranch(
-                    organizationId, branchId, request)
-    );
-
-    verify(organizationService).verifyOrganizationAdmin(organizationId);
-    verify(branchRepository, never()).save(existingBranch);
-}
-
-
-@Test
-void updateBranch_shouldRejectUnauthorizedUser() {
+        UpdateBranchRequest request = new UpdateBranchRequest();
+        request.setName("Updated Nashik Branch");
+        request.setCode("NASHIK07");
+        request.setCity("Nashik");
+        request.setState("Maharashtra");
+        request.setPincode("422005");
 
-    Long organizationId = 9L;
-    Long branchId = 6L;
+        when(branchRepository.findByIdAndOrganization_Id(
+                branchId, organizationId))
+                .thenReturn(Optional.of(existingBranch));
 
-    UpdateBranchRequest request = new UpdateBranchRequest();
-    request.setName("Updated Branch");
-    request.setCode("NASHIK06");
-    request.setCity("Nashik");
-    request.setState("Maharashtra");
-    request.setPincode("422005");
+        when(branchRepository.existsByOrganization_IdAndCodeAndIdNot(
+                organizationId, "NASHIK07", branchId))
+                .thenReturn(true);
 
-    doThrow(new OrganizationAccessDeniedException(
-            "You do not have access to this organization."))
-            .when(organizationService)
-            .verifyOrganizationAdmin(organizationId);
+        assertThrows(
+                DuplicateBranchCodeException.class,
+                () -> branchService.updateBranch(
+                        organizationId, branchId, request));
+
+        verify(organizationService)
+                .verifyOrganizationAdmin(organizationId);
+
+        verify(branchRepository, never()).save(existingBranch);
 
-    assertThrows(
-            OrganizationAccessDeniedException.class,
-            () -> branchService.updateBranch(
-                    organizationId, branchId, request)
-    );
+        verify(auditService, never()).record(
+                any(), any(), any(), any(), any(), any(), any());
+    }
 
-    verify(branchRepository, never())
-            .findByIdAndOrganization_Id(branchId, organizationId);
+    @Test
+    void updateBranch_shouldRejectUnauthorizedUser() {
 
-    verify(branchRepository, never()).save(
-            org.mockito.ArgumentMatchers.any(Branch.class));
-}
+        Long organizationId = 9L;
+        Long branchId = 6L;
 
+        UpdateBranchRequest request = new UpdateBranchRequest();
+        request.setName("Updated Branch");
+        request.setCode("NASHIK06");
+        request.setCity("Nashik");
+        request.setState("Maharashtra");
+        request.setPincode("422005");
 
-@Test
-void updateBranch_shouldThrowExceptionWhenBranchNotFound() {
+        doThrow(new OrganizationAccessDeniedException(
+                "You do not have access to this organization."))
+                .when(organizationService)
+                .verifyOrganizationAdmin(organizationId);
+
+        assertThrows(
+                OrganizationAccessDeniedException.class,
+                () -> branchService.updateBranch(
+                        organizationId, branchId, request));
+
+        verify(branchRepository, never())
+                .findByIdAndOrganization_Id(branchId, organizationId);
+
+        verify(branchRepository, never()).save(any(Branch.class));
 
-    Long organizationId = 9L;
-    Long branchId = 999L;
+        verify(auditService, never()).record(
+                any(), any(), any(), any(), any(), any(), any());
+    }
 
-    UpdateBranchRequest request = new UpdateBranchRequest();
-    request.setName("Updated Branch");
-    request.setCode("NASHIK99");
-    request.setCity("Nashik");
-    request.setState("Maharashtra");
-    request.setPincode("422005");
+    @Test
+    void updateBranch_shouldThrowExceptionWhenBranchNotFound() {
 
-    when(branchRepository.findByIdAndOrganization_Id(
-            branchId, organizationId))
-            .thenReturn(Optional.empty());
+        Long organizationId = 9L;
+        Long branchId = 999L;
 
-    assertThrows(
-            OrganizationNotFoundException.class,
-            () -> branchService.updateBranch(
-                    organizationId, branchId, request)
-    );
+        UpdateBranchRequest request = new UpdateBranchRequest();
+        request.setName("Updated Branch");
+        request.setCode("NASHIK99");
+        request.setCity("Nashik");
+        request.setState("Maharashtra");
+        request.setPincode("422005");
 
-    verify(organizationService).verifyOrganizationAdmin(organizationId);
+        when(branchRepository.findByIdAndOrganization_Id(
+                branchId, organizationId))
+                .thenReturn(Optional.empty());
 
-    verify(branchRepository, never())
-            .existsByOrganization_IdAndCodeAndIdNot(
-                    organizationId, "NASHIK99", branchId);
+        assertThrows(
+                OrganizationNotFoundException.class,
+                () -> branchService.updateBranch(
+                        organizationId, branchId, request));
 
-    verify(branchRepository, never()).save(
-            org.mockito.ArgumentMatchers.any(Branch.class));
-}
+        verify(organizationService)
+                .verifyOrganizationAdmin(organizationId);
 
+        verify(branchRepository, never())
+                .existsByOrganization_IdAndCodeAndIdNot(
+                        organizationId, "NASHIK99", branchId);
 
-@Test
-void updateBranch_shouldKeepExistingStatusWhenRequestStatusIsNull() {
+        verify(branchRepository, never()).save(any(Branch.class));
 
-    Long organizationId = 9L;
-    Long branchId = 6L;
+        verify(auditService, never()).record(
+                any(), any(), any(), any(), any(), any(), any());
+    }
 
-    Branch existingBranch = new Branch();
-    existingBranch.setName("Nashik Main Branch");
-    existingBranch.setCode("NASHIK06");
-    existingBranch.setCity("Nashik");
-    existingBranch.setState("Maharashtra");
-    existingBranch.setPincode("422005");
-    existingBranch.setStatus("INACTIVE");
+    @Test
+    void updateBranch_shouldKeepExistingStatusWhenRequestStatusIsNull() {
 
-    UpdateBranchRequest request = new UpdateBranchRequest();
-    request.setName("Updated Nashik Branch");
-    request.setCode("NASHIK06");
-    request.setCity("Nashik");
-    request.setState("Maharashtra");
-    request.setPincode("422005");
-    request.setStatus(null);
+        Long organizationId = 9L;
+        Long branchId = 6L;
 
-    when(branchRepository.findByIdAndOrganization_Id(
-            branchId, organizationId))
-            .thenReturn(Optional.of(existingBranch));
+        Branch existingBranch = new Branch();
+        ReflectionTestUtils.setField(existingBranch, "id", branchId);
 
-    when(branchRepository.existsByOrganization_IdAndCodeAndIdNot(
-            organizationId, "NASHIK06", branchId))
-            .thenReturn(false);
+        existingBranch.setName("Nashik Main Branch");
+        existingBranch.setCode("NASHIK06");
+        existingBranch.setCity("Nashik");
+        existingBranch.setState("Maharashtra");
+        existingBranch.setPincode("422005");
+        existingBranch.setStatus("INACTIVE");
 
-    when(branchRepository.save(existingBranch))
-            .thenReturn(existingBranch);
+        UpdateBranchRequest request = new UpdateBranchRequest();
+        request.setName("Updated Nashik Branch");
+        request.setCode("NASHIK06");
+        request.setCity("Nashik");
+        request.setState("Maharashtra");
+        request.setPincode("422005");
+        request.setStatus(null);
 
-    Branch updatedBranch = branchService.updateBranch(
-            organizationId, branchId, request);
+        when(branchRepository.findByIdAndOrganization_Id(
+                branchId, organizationId))
+                .thenReturn(Optional.of(existingBranch));
 
-    assertEquals("Updated Nashik Branch", updatedBranch.getName());
-    assertEquals("INACTIVE", updatedBranch.getStatus());
+        when(branchRepository.existsByOrganization_IdAndCodeAndIdNot(
+                organizationId, "NASHIK06", branchId))
+                .thenReturn(false);
 
-    verify(branchRepository).save(existingBranch);
-}
+        when(branchRepository.save(existingBranch))
+                .thenReturn(existingBranch);
 
+        Branch updatedBranch = branchService.updateBranch(
+                organizationId, branchId, request);
 
-@Test
-void getBranch_shouldReturnBranchSuccessfully() {
+        assertEquals("Updated Nashik Branch", updatedBranch.getName());
+        assertEquals("INACTIVE", updatedBranch.getStatus());
 
-    Long organizationId = 9L;
-    Long branchId = 6L;
+        verify(branchRepository).save(existingBranch);
 
-    Branch branch = new Branch();
-    branch.setName("Nashik Main Branch");
-    branch.setCode("NASHIK06");
+        verify(auditService).record(
+                eq(organizationId),
+                eq("BRANCH_UPDATED"),
+                eq("BRANCH"),
+                eq(branchId),
+                any(JsonNode.class),
+                any(JsonNode.class),
+                isNull());
+    }
 
-    when(branchRepository.findByIdAndOrganization_Id(
-            branchId, organizationId))
-            .thenReturn(Optional.of(branch));
+    @Test
+    void getBranch_shouldReturnBranchSuccessfully() {
 
-    Branch result = branchService.getBranch(organizationId, branchId);
+        Long organizationId = 9L;
+        Long branchId = 6L;
 
-    assertSame(branch, result);
-    assertEquals("Nashik Main Branch", result.getName());
-    assertEquals("NASHIK06", result.getCode());
+        Branch branch = new Branch();
+        branch.setName("Nashik Main Branch");
+        branch.setCode("NASHIK06");
 
-    verify(organizationService).verifyOrganizationAdmin(organizationId);
-    verify(branchRepository).findByIdAndOrganization_Id(branchId, organizationId);
-}
+        when(branchRepository.findByIdAndOrganization_Id(
+                branchId, organizationId))
+                .thenReturn(Optional.of(branch));
 
+        Branch result = branchService.getBranch(organizationId, branchId);
 
-@Test
-void getBranch_shouldThrowExceptionWhenBranchNotFound() {
+        assertSame(branch, result);
+        assertEquals("Nashik Main Branch", result.getName());
+        assertEquals("NASHIK06", result.getCode());
 
-    Long organizationId = 9L;
-    Long branchId = 999L;
+        verify(organizationService)
+                .verifyOrganizationAdmin(organizationId);
 
-    when(branchRepository.findByIdAndOrganization_Id(
-            branchId, organizationId))
-            .thenReturn(Optional.empty());
+        verify(branchRepository)
+                .findByIdAndOrganization_Id(branchId, organizationId);
+    }
 
-    assertThrows(
-            OrganizationNotFoundException.class,
-            () -> branchService.getBranch(organizationId, branchId)
-    );
+    @Test
+    void getBranch_shouldThrowExceptionWhenBranchNotFound() {
 
-    verify(organizationService).verifyOrganizationAdmin(organizationId);
+        Long organizationId = 9L;
+        Long branchId = 999L;
 
-    verify(branchRepository).findByIdAndOrganization_Id(
-            branchId, organizationId);
-}
+        when(branchRepository.findByIdAndOrganization_Id(
+                branchId, organizationId))
+                .thenReturn(Optional.empty());
 
+        assertThrows(
+                OrganizationNotFoundException.class,
+                () -> branchService.getBranch(organizationId, branchId));
 
-@Test
-void getBranch_shouldRejectUnauthorizedUser() {
+        verify(organizationService)
+                .verifyOrganizationAdmin(organizationId);
 
-    Long organizationId = 9L;
-    Long branchId = 6L;
+        verify(branchRepository)
+                .findByIdAndOrganization_Id(branchId, organizationId);
+    }
 
-    doThrow(new OrganizationAccessDeniedException(
-            "You do not have access to this organization."))
-            .when(organizationService)
-            .verifyOrganizationAdmin(organizationId);
+    @Test
+    void getBranch_shouldRejectUnauthorizedUser() {
 
-    assertThrows(
-            OrganizationAccessDeniedException.class,
-            () -> branchService.getBranch(organizationId, branchId)
-    );
+        Long organizationId = 9L;
+        Long branchId = 6L;
 
-    verify(branchRepository, never())
-            .findByIdAndOrganization_Id(branchId, organizationId);
-}
+        doThrow(new OrganizationAccessDeniedException(
+                "You do not have access to this organization."))
+                .when(organizationService)
+                .verifyOrganizationAdmin(organizationId);
 
+        assertThrows(
+                OrganizationAccessDeniedException.class,
+                () -> branchService.getBranch(organizationId, branchId));
 
-@Test
-void getBranches_shouldReturnBranchesForOrganization() {
+        verify(branchRepository, never())
+                .findByIdAndOrganization_Id(branchId, organizationId);
+    }
 
-    Long organizationId = 9L;
+    @Test
+    void getBranches_shouldReturnBranchesForOrganization() {
 
-    List<Branch> branches = List.of(
-            new Branch(),
-            new Branch()
-    );
+        Long organizationId = 9L;
 
-    when(branchRepository.findAllByOrganization_Id(organizationId))
-            .thenReturn(branches);
+        List<Branch> branches = List.of(
+                new Branch(),
+                new Branch());
 
-    List<Branch> result = branchService.getBranches(organizationId);
+        when(branchRepository.findAllByOrganization_Id(organizationId))
+                .thenReturn(branches);
 
-    assertEquals(2, result.size());
-    assertSame(branches, result);
+        List<Branch> result = branchService.getBranches(organizationId);
 
-    verify(organizationService).verifyOrganizationAdmin(organizationId);
-    verify(branchRepository).findAllByOrganization_Id(organizationId);
-}
+        assertEquals(2, result.size());
+        assertSame(branches, result);
 
+        verify(organizationService)
+                .verifyOrganizationAdmin(organizationId);
 
-@Test
-void getBranches_shouldRejectUnauthorizedUser() {
+        verify(branchRepository)
+                .findAllByOrganization_Id(organizationId);
+    }
 
-    Long organizationId = 9L;
+    @Test
+    void getBranches_shouldRejectUnauthorizedUser() {
 
-    doThrow(new OrganizationAccessDeniedException(
-            "You do not have access to this organization."))
-            .when(organizationService)
-            .verifyOrganizationAdmin(organizationId);
+        Long organizationId = 9L;
 
-    assertThrows(
-            OrganizationAccessDeniedException.class,
-            () -> branchService.getBranches(organizationId)
-    );
+        doThrow(new OrganizationAccessDeniedException(
+                "You do not have access to this organization."))
+                .when(organizationService)
+                .verifyOrganizationAdmin(organizationId);
 
-    verify(branchRepository, never())
-            .findAllByOrganization_Id(organizationId);
-}
+        assertThrows(
+                OrganizationAccessDeniedException.class,
+                () -> branchService.getBranches(organizationId));
 
-@Test
-void getBranches_shouldReturnEmptyListWhenNoBranchesExist() {
+        verify(branchRepository, never())
+                .findAllByOrganization_Id(organizationId);
+    }
 
-    Long organizationId = 9L;
+    @Test
+    void getBranches_shouldReturnEmptyListWhenNoBranchesExist() {
 
-    when(branchRepository.findAllByOrganization_Id(organizationId))
-            .thenReturn(List.of());
+        Long organizationId = 9L;
 
-    List<Branch> result = branchService.getBranches(organizationId);
+        when(branchRepository.findAllByOrganization_Id(organizationId))
+                .thenReturn(List.of());
 
-    assertEquals(0, result.size());
+        List<Branch> result = branchService.getBranches(organizationId);
 
-    verify(organizationService).verifyOrganizationAdmin(organizationId);
-    verify(branchRepository).findAllByOrganization_Id(organizationId);
-}
+        assertEquals(0, result.size());
 
+        verify(organizationService)
+                .verifyOrganizationAdmin(organizationId);
 
+        verify(branchRepository)
+                .findAllByOrganization_Id(organizationId);
+    }
 }

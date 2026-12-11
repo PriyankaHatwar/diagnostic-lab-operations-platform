@@ -1,6 +1,7 @@
 
 package com.diagnosticlab.patient.service;
 
+import com.diagnosticlab.audit.service.AuditService;
 import com.diagnosticlab.common.exception.DuplicatePatientCodeException;
 import com.diagnosticlab.common.exception.PatientNotFoundException;
 import com.diagnosticlab.iam.service.OrganizationService;
@@ -33,6 +34,9 @@ class PatientServiceTest {
 
     @Mock
     private OrganizationService organizationService;
+
+    @Mock
+    private AuditService auditService;
 
     @InjectMocks
     private PatientService patientService;
@@ -69,6 +73,15 @@ class PatientServiceTest {
 
         verify(organizationService).verifyOrganizationAdmin(organizationId);
         verify(patientRepository).save(any(Patient.class));
+        verify(auditService).record(
+                eq(organizationId),
+                eq("PATIENT_CREATED"),
+                eq("PATIENT"),
+                isNull(),
+                isNull(),
+                any(),
+                isNull()
+        );
     }
 
     @Test
@@ -97,6 +110,7 @@ class PatientServiceTest {
         );
 
         verify(patientRepository, never()).save(any(Patient.class));
+        verifyNoInteractions(auditService);
     }
 
     @Test
@@ -206,6 +220,7 @@ class PatientServiceTest {
 
         verify(organizationService).verifyOrganizationAdmin(organizationId);
         verify(patientRepository).save(patient);
+        verifyNoInteractions(auditService);
     }
 
     @Test
@@ -269,6 +284,15 @@ class PatientServiceTest {
 
         verify(organizationService).verifyOrganizationAdmin(organizationId);
         verify(patientRepository).save(patient);
+        verify(auditService).record(
+                eq(organizationId),
+                eq("PATIENT_DEACTIVATED"),
+                eq("PATIENT"),
+                any(),
+                any(),
+                any(),
+                isNull()
+        );
     }
 
     @Test
@@ -302,5 +326,14 @@ class PatientServiceTest {
 
         verify(organizationService).verifyOrganizationAdmin(organizationId);
         verify(patientRepository).save(patient);
+        verify(auditService).record(
+                eq(organizationId),
+                eq("PATIENT_ACTIVATED"),
+                eq("PATIENT"),
+                any(),
+                any(),
+                any(),
+                isNull()
+        );
     }
 }

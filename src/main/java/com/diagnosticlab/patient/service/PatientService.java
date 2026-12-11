@@ -2,10 +2,15 @@
 package com.diagnosticlab.patient.service;
 
 import java.util.List;
+import java.util.Objects;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import com.diagnosticlab.audit.service.AuditService;
 import com.diagnosticlab.common.exception.DuplicatePatientCodeException;
 import com.diagnosticlab.common.exception.PatientNotFoundException;
 import com.diagnosticlab.iam.service.OrganizationService;
@@ -21,13 +26,16 @@ public class PatientService {
 
     private final PatientRepository patientRepository;
     private final OrganizationService organizationService;
+    private final AuditService auditService;
 
     public PatientService(
         PatientRepository patientRepository,
-        OrganizationService organizationService
+        OrganizationService organizationService,
+        AuditService auditService
     ) {
         this.patientRepository = patientRepository;
         this.organizationService = organizationService;
+        this.auditService = auditService;
     }
 
     @Transactional
@@ -59,6 +67,20 @@ public class PatientService {
         patient.setAddress(request.address());
 
         Patient savedPatient = patientRepository.save(patient);
+
+        ObjectNode newValues =
+            JsonNodeFactory.instance.objectNode();
+        newValues.put("status", savedPatient.getStatus());
+
+        auditService.record(
+            organizationId,
+            "PATIENT_CREATED",
+            "PATIENT",
+            savedPatient.getId(),
+            null,
+            newValues,
+            null
+        );
 
         return mapToResponse(savedPatient);
     }
@@ -131,9 +153,41 @@ public class PatientService {
                 "Patient not found"
             ));
 
-        patient.setStatus(request.status());
+        String oldStatus = patient.getStatus();
+        String newStatus = request.status();
+
+        patient.setStatus(newStatus);
 
         Patient updatedPatient = patientRepository.save(patient);
+
+        if (!Objects.equals(oldStatus, newStatus)) {
+
+            String action = switch (newStatus) {
+                case "ACTIVE" -> "PATIENT_ACTIVATED";
+                case "INACTIVE" -> "PATIENT_DEACTIVATED";
+                default -> null;
+            };
+
+            if (action != null) {
+                ObjectNode oldValues =
+                    JsonNodeFactory.instance.objectNode();
+                oldValues.put("status", oldStatus);
+
+                ObjectNode newValues =
+                    JsonNodeFactory.instance.objectNode();
+                newValues.put("status", newStatus);
+
+                auditService.record(
+                    organizationId,
+                    action,
+                    "PATIENT",
+                    updatedPatient.getId(),
+                    oldValues,
+                    newValues,
+                    null
+                );
+            }
+        }
 
         return mapToResponse(updatedPatient);
     }

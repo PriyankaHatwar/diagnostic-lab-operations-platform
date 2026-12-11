@@ -9,6 +9,10 @@ import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import com.diagnosticlab.audit.service.AuditService;
 import com.diagnosticlab.catalog.domain.DiagnosticTest;
 import com.diagnosticlab.catalog.repository.DiagnosticTestRepository;
 import com.diagnosticlab.common.exception.DiagnosticTestNotFoundException;
@@ -36,6 +40,7 @@ public class SampleService {
     private final OrderTestRepository orderTestRepository;
     private final DiagnosticTestRepository diagnosticTestRepository;
     private final OrganizationService organizationService;
+    private final AuditService auditService;
 
     public SampleService(
             SampleRepository sampleRepository,
@@ -43,7 +48,8 @@ public class SampleService {
             TestOrderRepository testOrderRepository,
             OrderTestRepository orderTestRepository,
             DiagnosticTestRepository diagnosticTestRepository,
-            OrganizationService organizationService) {
+            OrganizationService organizationService,
+            AuditService auditService) {
 
         this.sampleRepository = sampleRepository;
         this.sampleOrderTestRepository = sampleOrderTestRepository;
@@ -51,6 +57,7 @@ public class SampleService {
         this.orderTestRepository = orderTestRepository;
         this.diagnosticTestRepository = diagnosticTestRepository;
         this.organizationService = organizationService;
+        this.auditService = auditService;
     }
 
     @Transactional
@@ -221,7 +228,48 @@ public class SampleService {
 
         Sample updatedSample = sampleRepository.save(sample);
 
+        recordSampleStatusAudit(
+                organizationId,
+                updatedSample,
+                currentStatus,
+                newStatus);
+
         return mapToResponse(updatedSample);
+    }
+
+    private void recordSampleStatusAudit(
+            Long organizationId,
+            Sample sample,
+            String oldStatus,
+            String newStatus) {
+
+        String action = switch (newStatus) {
+            case "IN_PROCESS" -> "SAMPLE_PROCESSING_STARTED";
+            case "REJECTED" -> "SAMPLE_REJECTED";
+            case "CANCELLED" -> "SAMPLE_CANCELLED";
+            default -> null;
+        };
+
+        if (action == null) {
+            return;
+        }
+
+        ObjectNode oldValues =
+                JsonNodeFactory.instance.objectNode();
+        oldValues.put("status", oldStatus);
+
+        ObjectNode newValues =
+                JsonNodeFactory.instance.objectNode();
+        newValues.put("status", newStatus);
+
+        auditService.record(
+                organizationId,
+                action,
+                "SAMPLE",
+                sample.getId(),
+                oldValues,
+                newValues,
+                null);
     }
 
     private boolean isValidTransition(

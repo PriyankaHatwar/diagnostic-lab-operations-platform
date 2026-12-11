@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
+import com.diagnosticlab.audit.service.AuditService;
 import com.diagnosticlab.common.exception.BranchNotFoundException;
 import com.diagnosticlab.common.exception.DiagnosticTestNotFoundException;
 import org.springframework.stereotype.Service;
@@ -30,6 +31,8 @@ import com.diagnosticlab.order.repository.OrderTestRepository;
 import com.diagnosticlab.order.repository.TestOrderRepository;
 import com.diagnosticlab.patient.domain.Patient;
 import com.diagnosticlab.patient.repository.PatientRepository;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 
 @Service
 public class TestOrderService {
@@ -40,6 +43,8 @@ public class TestOrderService {
     private final BranchRepository branchRepository;
     private final DiagnosticTestRepository diagnosticTestRepository;
     private final OrganizationService organizationService;
+    private final AuditService auditService;
+    private final ObjectMapper objectMapper;
 
     public TestOrderService(
             TestOrderRepository testOrderRepository,
@@ -47,7 +52,9 @@ public class TestOrderService {
             PatientRepository patientRepository,
             BranchRepository branchRepository,
             DiagnosticTestRepository diagnosticTestRepository,
-            OrganizationService organizationService) {
+            OrganizationService organizationService,
+            AuditService auditService,
+            ObjectMapper objectMapper) {
 
         this.testOrderRepository = testOrderRepository;
         this.orderTestRepository = orderTestRepository;
@@ -55,6 +62,8 @@ public class TestOrderService {
         this.branchRepository = branchRepository;
         this.diagnosticTestRepository = diagnosticTestRepository;
         this.organizationService = organizationService;
+        this.auditService = auditService;
+        this.objectMapper = objectMapper;
     }
 
     @Transactional
@@ -147,6 +156,19 @@ public class TestOrderService {
         }
 
         orderTestRepository.saveAll(orderItems);
+
+        ObjectNode newValues = objectMapper.createObjectNode();
+        newValues.put("status", savedOrder.getStatus());
+
+        auditService.record(
+                organizationId,
+                "TEST_ORDER_CREATED",
+                "TEST_ORDER",
+                savedOrder.getId(),
+                null,
+                newValues,
+                null
+        );
 
         return mapToResponse(savedOrder, orderItems);
     }
