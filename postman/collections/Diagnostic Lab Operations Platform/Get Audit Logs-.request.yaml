@@ -1,0 +1,5 @@
+$kind: http-request
+name: Get Audit Logs.
+url: http://localhost:8080/api/v1/organizations/9/audit-logs
+method: GET
+order: 80000
