@@ -1,0 +1,41 @@
+
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: diagnostic-mysql
+    env_file:
+      - .env.docker-mysql
+    ports:
+      - "3308:3306"
+    volumes:
+      - diagnostic_mysql_data:/var/lib/mysql
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - 'mysqladmin ping -h 127.0.0.1 -uroot -p"$${MYSQL_ROOT_PASSWORD}" --silent'
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: diagnostic-lab-operations-platform:1.0
+    container_name: diagnostic-lab-app
+    env_file:
+      - .env.docker-app
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/diagnostic_lab_db
+    ports:
+      - "8080:8080"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  diagnostic_mysql_data:
+    external: true

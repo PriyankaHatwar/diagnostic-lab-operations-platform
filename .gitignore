@@ -36,3 +36,8 @@ replay_pid*
 # Temporary files
 findstr
 startup-log.txt
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
